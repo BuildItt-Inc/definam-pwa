@@ -38,21 +38,28 @@
                 </tr>
               </table>
 
-              <p style="margin:32px 0 8px;color:#4a5568;font-size:15px;line-height:1.7;">
-                Ready to get started? Click the button below to register your account.
+              <p style="margin:32px 0 16px;color:#4a5568;font-size:15px;line-height:1.7;">
+                Ready to get started? Choose an option below:
               </p>
 
               <!-- CTA -->
-              <table cellpadding="0" cellspacing="0">
+              <table cellpadding="0" cellspacing="0" style="margin-bottom:16px;">
                 <tr>
                   <td style="padding-top:8px;">
                     <a href="{{ register_url }}"
                        style="display:inline-block;background:linear-gradient(135deg,#4361ee,#7209b7);color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 32px;border-radius:8px;">
-                      Create My Account →
+                      Create Account with Code →
                     </a>
                   </td>
                 </tr>
               </table>
+
+              {% if login_url %}
+              <p style="margin:16px 0 0;color:#718096;font-size:14px;">
+                Already have an account?
+                <a href="{{ login_url }}" style="color:#4361ee;font-weight:600;text-decoration:underline;">Sign In Here</a>
+              </p>
+              {% endif %}
             </td>
           </tr>
 
