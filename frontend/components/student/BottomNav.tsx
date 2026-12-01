@@ -1,13 +1,11 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { House, BookOpen, RefreshCw, Activity, Settings } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { getRecallQueue } from '@/lib/api/topics';
-import { filterTopicsByProfile, getStudentProfile } from '@/lib/utils/studentProfile';
-import type { RecallItem } from '@/types/topics';
+import { useRecallCount } from '@/hooks/useRecallCount';
 
 interface Tab {
   label: string;
@@ -35,17 +33,10 @@ function BottomNavContent({ recallCount: initialRecallCount }: BottomNavProps) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  // Start from 0 (or explicit prop) so stale localStorage from an older session never shows phantom counts.
-  const [recallCount, setRecallCount] = useState<number>(initialRecallCount ?? 0);
+  const recallCount = useRecallCount(initialRecallCount);
   // Optimistic active tab so taps feel instant and users never re-tap while chunks load
   const [pendingHref, setPendingHref] = useState<string | null>(null);
-  const latestQueueRef = useRef<RecallItem[] | null>(null);
   const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const syncFilteredCount = useCallback((items: RecallItem[]) => {
-    const profile = getStudentProfile();
-    setRecallCount(filterTopicsByProfile(items, profile).length);
-  }, []);
 
   // Eagerly prefetch all 5 tab bundles on mount so tab switches resolve immediately
   useEffect(() => {
@@ -71,41 +62,6 @@ function BottomNavContent({ recallCount: initialRecallCount }: BottomNavProps) {
       if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
     };
   }, []);
-
-  // Sync recall queue count once on mount + listen for live queue/profile update events
-  useEffect(() => {
-    let isSubscribed = true;
-    getRecallQueue()
-      .then((items) => {
-        if (isSubscribed && Array.isArray(items)) {
-          latestQueueRef.current = items;
-          syncFilteredCount(items);
-        }
-      })
-      .catch(() => {
-        // Silently catch in layout nav
-      });
-
-    const handleQueueUpdate = (e: CustomEvent<number>) => {
-      if (typeof e.detail === 'number') {
-        setRecallCount(e.detail);
-      }
-    };
-    const handleProfileUpdate = () => {
-      if (latestQueueRef.current) {
-        syncFilteredCount(latestQueueRef.current);
-      }
-    };
-
-    window.addEventListener('recallQueueUpdated', handleQueueUpdate as EventListener);
-    window.addEventListener('studentProfileUpdated', handleProfileUpdate as EventListener);
-
-    return () => {
-      isSubscribed = false;
-      window.removeEventListener('recallQueueUpdated', handleQueueUpdate as EventListener);
-      window.removeEventListener('studentProfileUpdated', handleProfileUpdate as EventListener);
-    };
-  }, [syncFilteredCount]);
 
   if (!pathname) return null;
 

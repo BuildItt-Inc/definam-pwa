@@ -9,6 +9,7 @@ import { getCachedHomeData, getHomeData } from '@/lib/api/topics';
 import { getMe } from '@/lib/api/auth';
 import RecallLogo from '@/components/ui/RecallLogo';
 import { useFloatingChat } from '@/components/student/FloatingChat/FloatingChatContext';
+import { useRecallCount } from '@/hooks/useRecallCount';
 
 const NAV_ITEMS = [
   { label: 'Home',     icon: House,     href: '/student' },
@@ -36,6 +37,7 @@ function DesktopSidebarInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { openChat } = useFloatingChat();
+  const recallCount = useRecallCount();
   const [profile, setProfile] = useState<StudentProfile | null>(() => getStudentProfile());
   const [resolvedName, setResolvedName] = useState<string>(() => {
     const p = getStudentProfile();
@@ -128,6 +130,7 @@ function DesktopSidebarInner() {
       <nav className="flex flex-col gap-0.5 px-3 flex-1" aria-label="Sidebar navigation">
         {NAV_ITEMS.map(({ label, icon: Icon, href }) => {
           const active = matchesNav(pathname, href);
+          const showBadge = label === 'Review' && recallCount > 0;
           return (
             <Link
               key={href}
@@ -144,7 +147,12 @@ function DesktopSidebarInner() {
                 strokeWidth={active ? 2.3 : 1.75}
                 className="flex-shrink-0"
               />
-              {label}
+              <span>{label}</span>
+              {showBadge && (
+                <span className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1.5 text-[10px] font-bold text-white tabular-nums">
+                  {recallCount > 9 ? '9+' : recallCount}
+                </span>
+              )}
             </Link>
           );
         })}

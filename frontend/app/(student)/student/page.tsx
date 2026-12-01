@@ -5,13 +5,20 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Flame, Download, Plus, ChevronRight } from 'lucide-react';
 import { handleAuthError } from '@/lib/api/auth';
-import { getHomeData, getSubjects, getCachedHomeData, getCachedSubjects } from '@/lib/api/topics';
-import type { HomeData, RecentTopic, Subject } from '@/types/topics';
+import {
+  getHomeData,
+  getSubjects,
+  getRecallQueue,
+  getCachedHomeData,
+  getCachedSubjects,
+  getCachedRecallQueue,
+} from '@/lib/api/topics';
+import type { HomeData, RecallItem, RecentTopic, Subject } from '@/types/topics';
 import { RecallCard } from '@/components/student/RecallCard';
 import { CompletionRing } from '@/components/student/CompletionRing';
 import { useCelebration } from '@/components/ui/celebration/CelebrationContext';
 import { useSpotlight } from '@/hooks/useSpotlight';
-import { SUBJECT_ICONS, subjectIcon, subjectColor } from '@/lib/utils/subjects';
+import { SUBJECT_ICONS, subjectIcon } from '@/lib/utils/subjects';
 import { usePWAInstall } from '@/hooks/usePWAInstall';
 import {
   getStudentProfile,
@@ -169,6 +176,7 @@ function YourSubjectsCard({ subjects }: { subjects: Subject[] }) {
 export default function StudentHomePage() {
   const [data, setData] = useState<HomeData | null>(() => getCachedHomeData());
   const [subjects, setSubjects] = useState<Subject[] | null>(() => getCachedSubjects());
+  const [recallQueue, setRecallQueue] = useState<RecallItem[] | null>(() => getCachedRecallQueue());
   const [profile, setProfile] = useState<StudentProfile | null>(() => getStudentProfile());
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [greeting, setGreeting] = useState('Good morning');
@@ -199,10 +207,6 @@ export default function StudentHomePage() {
     getHomeData()
       .then((homeData) => {
         setData(homeData);
-        if (typeof window !== 'undefined' && homeData.recall_queue) {
-          const filteredCount = filterTopicsByProfile(homeData.recall_queue, getStudentProfile()).length;
-          window.dispatchEvent(new CustomEvent('recallQueueUpdated', { detail: filteredCount }));
-        }
         if (sessionStorage.getItem('celebrate_login') === '1') {
           sessionStorage.removeItem('celebrate_login');
           celebrate({ type: 'login', name: homeData.student_name });
@@ -213,6 +217,9 @@ export default function StudentHomePage() {
           setFetchError(err instanceof Error ? err.message : 'Failed to load');
         }
       });
+    getRecallQueue()
+      .then(setRecallQueue)
+      .catch(() => {});
     getSubjects()
       .then(setSubjects)
       .catch(() => setSubjects([]));
@@ -239,9 +246,10 @@ export default function StudentHomePage() {
   const { student_name, school_name, streak_days, completion_percent, recall_queue, recent_topics } = data;
   const displayName = profile?.name || student_name;
 
-  // Filter subjects and topics to the student's selected curriculum
+  // Filter subjects, topics, and due reviews to the student's selected curriculum
   const displaySubjects = subjects ? filterSubjectsByProfile(subjects, profile) : null;
   const displayTopics = filterTopicsByProfile(recent_topics, profile);
+  const displayRecallQueue = filterTopicsByProfile(recallQueue ?? recall_queue ?? [], profile);
   const hasStarted = displayTopics.some((t) => (t.mastery_percent ?? 0) > 0);
 
   return (
@@ -306,7 +314,7 @@ export default function StudentHomePage() {
         {/* Mobile-only Recall card */}
         <div className="mt-4 mb-4 md:hidden">
           <RecallCard
-            queue={recall_queue}
+            queue={displayRecallQueue}
             onStart={() => router.push('/student/review')}
           />
         </div>
@@ -414,7 +422,7 @@ export default function StudentHomePage() {
         {/* ── Right column: Recall status + 2-up stats (desktop only) ── */}
         <aside className="hidden md:flex flex-col gap-3">
           <RecallCard
-            queue={recall_queue}
+            queue={displayRecallQueue}
             onStart={() => router.push('/student/review')}
           />
 

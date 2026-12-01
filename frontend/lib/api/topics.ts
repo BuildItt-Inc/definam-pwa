@@ -306,6 +306,13 @@ export async function getHomeData(): Promise<HomeData> {
   return inflightRequests.home;
 }
 
+async function broadcastRecallQueueCount(items: RecallItem[]): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const { filterTopicsByProfile, getStudentProfile } = await import('@/lib/utils/studentProfile');
+  const filteredCount = filterTopicsByProfile(items, getStudentProfile()).length;
+  window.dispatchEvent(new CustomEvent('recallQueueUpdated', { detail: filteredCount }));
+}
+
 // ── getRecallQueue ─────────────────────────────────────────────────────────
 // Real: GET /api/v1/student/recall/queue
 
@@ -352,6 +359,7 @@ export async function getRecallQueue(): Promise<RecallItem[]> {
           model_answer: item.model_answer!,
         }));
       writeCache('recallQueue', result);
+      await broadcastRecallQueueCount(result);
       return result;
     } finally {
       inflightRequests.recallQueue = null;
@@ -475,6 +483,8 @@ export async function submitTopicCompletion(
       curriculumCache.topicDetails.delete(topicId);
       curriculumCache.topicsByChapter.clear();
       removeCache(`topicDetail:${topicId}`);
+      removeCache('recallQueue');
+      void getRecallQueue().catch(() => {});
     }
     return res.ok;
   } catch {
@@ -511,11 +521,7 @@ export async function submitRecallRating(
   if (cachedQueue) {
     const nextQueue = cachedQueue.filter((item) => item.topic_id !== topicId);
     writeCache('recallQueue', nextQueue);
-    if (typeof window !== 'undefined') {
-      const { filterTopicsByProfile, getStudentProfile } = await import('@/lib/utils/studentProfile');
-      const filteredCount = filterTopicsByProfile(nextQueue, getStudentProfile()).length;
-      window.dispatchEvent(new CustomEvent('recallQueueUpdated', { detail: filteredCount }));
-    }
+    await broadcastRecallQueueCount(nextQueue);
   }
   return result;
 }
