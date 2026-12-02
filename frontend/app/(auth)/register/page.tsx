@@ -43,8 +43,8 @@ function RegisterForm() {
 
 // Real-time TikTok-style username analysis
   const trimmedUsername = username.trim();
-  const hasSpaces = /\s/.test(username);
-  const invalidCharacters = Array.from(new Set(username.match(/[^a-zA-Z0-9_]/g) || []));
+  const hasSpaces = /\s/.test(trimmedUsername);
+  const invalidCharacters = Array.from(new Set(trimmedUsername.match(/[^a-zA-Z0-9_]/g) || []));
   const hasInvalidChars = invalidCharacters.length > 0;
   const isTooShort = trimmedUsername.length > 0 && trimmedUsername.length < 3;
   const isTooLong = trimmedUsername.length > 20;
@@ -304,6 +304,7 @@ function RegisterForm() {
                 spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value.toLowerCase())}
+                onBlur={() => setUsername((prev) => prev.trim())}
                 placeholder="e.g. chisom123"
                 className={`w-full rounded-lg border ${
                   usernameStatus === 'valid'

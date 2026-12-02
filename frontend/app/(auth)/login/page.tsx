@@ -78,7 +78,7 @@ function LoginContent() {
     setIsSubmitting(true);
     try {
       const { role } = await loginUser({
-        username_or_email: values.username,
+        username_or_email: values.username.trim(),
         password: values.password,
       });
       if (role === 'admin') {
@@ -158,6 +158,7 @@ function LoginContent() {
               type="text"
               autoComplete="username"
               autoCapitalize="none"
+              autoCorrect="off"
               spellCheck={false}
               placeholder="e.g. chisom123"
               className={`w-full rounded-xl border ${

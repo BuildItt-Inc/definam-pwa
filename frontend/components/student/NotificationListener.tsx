@@ -3,7 +3,11 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { onForegroundMessage } from '@/lib/firebase';
+import {
+  onForegroundMessage,
+  syncNotificationTokenIfPermitted,
+} from '@/lib/firebase';
+import { registerNotificationToken } from '@/lib/api/notifications';
 import { useCelebration } from '@/components/ui/celebration/CelebrationContext';
 
 export function NotificationListener() {
@@ -11,6 +15,15 @@ export function NotificationListener() {
   const celebration = useCelebration();
 
   useEffect(() => {
+    let active = true;
+
+    // Silently keep FCM token registered if the user already granted browser permission
+    void syncNotificationTokenIfPermitted().then(({ token, changed }) => {
+      if (!active || !token || !changed) return;
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      void registerNotificationToken(token, isIOS ? 'ios_web' : 'web').catch(() => {});
+    });
+
     const unsubscribe = onForegroundMessage(({ title, body, data }) => {
       const notificationType = data?.type || 'recall';
 
@@ -38,7 +51,10 @@ export function NotificationListener() {
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [router, celebration]);
 
   return null;

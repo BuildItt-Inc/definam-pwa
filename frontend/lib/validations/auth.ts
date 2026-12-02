@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const loginSchema = z.object({
   username: z
     .string()
+    .trim()
     .min(1, 'Username is required')
     .min(3, 'Username must be at least 3 characters')
     .refine((val) => !/\s/.test(val), 'Username cannot contain spaces'),
@@ -56,6 +57,7 @@ export const registerSchema = z
   .object({
     username: z
       .string()
+      .trim()
       .min(1, 'Username is required')
       .min(3, 'Username must be at least 3 characters')
       .max(20, 'Username cannot exceed 20 characters')
