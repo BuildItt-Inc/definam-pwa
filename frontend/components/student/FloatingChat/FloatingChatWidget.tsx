@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, usePathname, useRouter } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 import {
   MessageCircle,
   Sparkles,
@@ -119,7 +119,7 @@ function FloatingChatPanel({
   onSeedConsumed: () => void;
   onClose: () => void;
 }) {
-  const router = useRouter();
+  const { sidebarCollapsed } = useFloatingChat();
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showQuizResults, setShowQuizResults] = useState(false);
   const seedSentRef = useRef(false);
@@ -236,12 +236,14 @@ function FloatingChatPanel({
     void submitMessage(seedMessage);
   }, [seedMessage, onSeedConsumed, submitMessage]);
 
+  const sidebarOffsetClass = sidebarCollapsed ? 'md:left-[68px]' : 'md:left-[220px]';
+
   return (
     <div
       className={
         isFullscreen
-          ? 'fixed inset-0 z-[70] flex overflow-hidden overscroll-none bg-bg-0'
-          : 'fixed inset-0 z-[60] flex items-end justify-center bg-black/45 backdrop-blur-[2px] md:items-stretch md:justify-end md:left-[220px] overflow-hidden overscroll-none touch-none'
+          ? `fixed inset-0 ${sidebarOffsetClass} z-[60] flex overflow-hidden overscroll-none bg-bg-0 transition-[left] duration-200 ease-out`
+          : `fixed inset-0 ${sidebarOffsetClass} z-[60] flex items-end justify-center bg-black/45 backdrop-blur-[2px] md:items-stretch md:justify-end md:bg-transparent md:backdrop-blur-none md:pointer-events-none overflow-hidden overscroll-none touch-none transition-[left] duration-200 ease-out`
       }
       onClick={(e) => {
         if (!isFullscreen && e.target === e.currentTarget) onClose();
@@ -250,8 +252,8 @@ function FloatingChatPanel({
       <div
         className={
           isFullscreen
-            ? 'relative flex h-full w-full flex-col bg-bg-0 overscroll-none'
-            : 'page-enter relative flex h-[min(88dvh,680px)] max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-bg-0 shadow-2xl md:h-full md:w-[420px] md:rounded-none md:border-t-0 md:border-l overscroll-none'
+            ? 'relative flex h-full w-full flex-col bg-bg-0 overscroll-none md:pointer-events-auto'
+            : 'page-enter relative flex h-[min(88dvh,680px)] max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-bg-0 shadow-2xl md:pointer-events-auto md:h-full md:w-[420px] md:rounded-none md:border-t-0 md:border-l overscroll-none'
         }
       >
         {/* ── Header ── */}
@@ -295,19 +297,12 @@ function FloatingChatPanel({
               </button>
             ))}
 
-          {/* Expand / Open full workspace on desktop or fullscreen on mobile */}
+          {/* Expand / collapse full right-side chat pane while preserving sidebar */}
           <button
             type="button"
-            onClick={() => {
-              if (typeof window !== 'undefined' && window.innerWidth >= 768) {
-                onClose();
-                router.push(topicId ? `/student/chat?topicId=${encodeURIComponent(topicId)}` : '/student/chat');
-              } else {
-                setIsFullscreen((f) => !f);
-              }
-            }}
-            aria-label={isFullscreen ? 'Exit full screen' : 'Expand workspace'}
-            title={isFullscreen ? 'Exit full screen' : 'Expand to workspace'}
+            onClick={() => setIsFullscreen((f) => !f)}
+            aria-label={isFullscreen ? 'Restore compact panel' : 'Expand chat panel'}
+            title={isFullscreen ? 'Restore compact panel' : 'Expand chat panel'}
             className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-bg-2 hover:text-ink active:scale-95"
           >
             {isFullscreen ? (
