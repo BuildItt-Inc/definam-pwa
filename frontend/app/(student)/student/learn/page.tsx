@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Search, BookOpen, Plus, ChevronRight } from 'lucide-react';
-import { getSubjects, getCachedSubjects, getCachedHomeData } from '@/lib/api/topics';
-import type { Subject, Topic } from '@/types/topics';
+import { getSubjects, getCachedSubjects, getCachedTopicPool } from '@/lib/api/topics';
+import type { Subject } from '@/types/topics';
 import { SubjectCard } from '@/components/student/SubjectCard';
 import Link from 'next/link';
 import {
@@ -11,54 +11,6 @@ import {
   filterSubjectsByProfile,
   type StudentProfile,
 } from '@/lib/utils/studentProfile';
-
-interface CachedTopicMatch {
-  id: string;
-  title: string;
-  subtitle: string;
-}
-
-function getCachedTopicPool(): CachedTopicMatch[] {
-  if (typeof window === 'undefined') return [];
-  const seen = new Map<string, CachedTopicMatch>();
-
-  const home = getCachedHomeData();
-  if (home?.recent_topics) {
-    for (const rt of home.recent_topics) {
-      seen.set(rt.topic_id, {
-        id: rt.topic_id,
-        title: rt.topic_title,
-        subtitle: rt.subject,
-      });
-    }
-  }
-
-  for (const store of [window.localStorage, window.sessionStorage]) {
-    try {
-      for (let i = 0; i < store.length; i++) {
-        const key = store.key(i);
-        if (!key || !key.startsWith('recall:topics:')) continue;
-        const raw = store.getItem(key);
-        if (!raw) continue;
-        const parsed = JSON.parse(raw) as Topic[];
-        if (!Array.isArray(parsed)) continue;
-        for (const t of parsed) {
-          if (t?.id && t?.title && !seen.has(t.id)) {
-            seen.set(t.id, {
-              id: t.id,
-              title: t.title,
-              subtitle: 'Topic',
-            });
-          }
-        }
-      }
-    } catch {
-      // Ignore storage parse issues
-    }
-  }
-
-  return Array.from(seen.values());
-}
 
 // ── Loading skeleton ───────────────────────────────────────────────────────
 
@@ -103,6 +55,12 @@ export default function BrowsePage() {
   });
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const initialQ = new URLSearchParams(window.location.search).get('q');
+    if (initialQ) setQuery(initialQ);
+  }, []);
 
   useEffect(() => {
     const handleProfileUpdate = () => {

@@ -357,57 +357,69 @@ function renderParagraph(
   return blocks.join('');
 }
 
+function renderMathSegment(
+  part: Extract<Segment, { type: 'block' | 'inline' }>,
+  katex: KatexRenderer | undefined,
+): string {
+  if (part.type === 'block') {
+    if (katex) {
+      try {
+        return `<div class="my-2.5 overflow-x-auto text-center"><span class="math-block inline-block max-w-full">${katex.renderToString(part.math, { displayMode: true, throwOnError: false })}</span></div>`;
+      } catch {
+        return `<div class="my-2 text-center font-mono text-[13.5px] text-ink bg-bg-2 py-1.5 px-3 rounded-xl border border-border">${cleanMathPlainText(part.math)}</div>`;
+      }
+    }
+    return `<div class="my-2 text-center font-mono text-[13.5px] text-ink bg-bg-2 py-1.5 px-3 rounded-xl border border-border">${cleanMathPlainText(part.math)}</div>`;
+  }
+
+  if (katex) {
+    try {
+      return `<span class="math-inline">${katex.renderToString(part.math, { displayMode: false, throwOnError: false })}</span>`;
+    } catch {
+      return `<span class="math-inline font-mono text-[13.5px] text-ink">${cleanMathPlainText(part.math)}</span>`;
+    }
+  }
+  return `<span class="math-inline font-mono text-[13.5px] text-ink">${cleanMathPlainText(part.math)}</span>`;
+}
+
 function renderInline(
   text: string,
   katex: KatexRenderer | undefined,
   allowBlock: boolean,
 ): string {
   const segments = splitMath(text, allowBlock);
+  const renderedMath: string[] = [];
 
-  return segments
+  // Replace math segments with placeholders first so markdown bold (**...**) wrapping
+  // inline math (e.g. **$\frac{dy}{dx} = 6x$**) renders cleanly without stray ** asterisks.
+  const combinedText = segments
     .map((part) => {
-      if (part.type === 'block') {
-        if (katex) {
-          try {
-            return `<div class="my-2.5 overflow-x-auto text-center"><span class="math-block inline-block max-w-full">${katex.renderToString(part.math, { displayMode: true, throwOnError: false })}</span></div>`;
-          } catch {
-            return `<div class="my-2 text-center font-mono text-[13.5px] text-ink bg-bg-2 py-1.5 px-3 rounded-xl border border-border">${cleanMathPlainText(part.math)}</div>`;
-          }
-        }
-        return `<div class="my-2 text-center font-mono text-[13.5px] text-ink bg-bg-2 py-1.5 px-3 rounded-xl border border-border">${cleanMathPlainText(part.math)}</div>`;
-      }
-      if (part.type === 'inline') {
-        if (katex) {
-          try {
-            return `<span class="math-inline">${katex.renderToString(part.math, { displayMode: false, throwOnError: false })}</span>`;
-          } catch {
-            return `<span class="math-inline font-mono text-[13.5px] text-ink">${cleanMathPlainText(part.math)}</span>`;
-          }
-        }
-        return `<span class="math-inline font-mono text-[13.5px] text-ink">${cleanMathPlainText(part.math)}</span>`;
-      }
-      let escapedLines = part.text
-        .split('\n')
-        .map((line) => renderTextMarkdown(line))
-        .join('<br />');
-
-      if (katex) {
-        try {
-          escapedLines = escapedLines.replace(/(?<!\/)\b(\d+)\/(\d+)\b(?!\/)/g, (match, num, den) => {
-            try {
-              return `<span class="math-inline">${katex.renderToString(`\\frac{${num}}{${den}}`, { displayMode: false, throwOnError: false })}</span>`;
-            } catch {
-              return match;
-            }
-          });
-        } catch {
-          // Fallback safely
-        }
-      }
-
-      return escapedLines;
+      if (part.type === 'text') return part.text;
+      renderedMath.push(renderMathSegment(part, katex));
+      return `\u0003MATH_${renderedMath.length - 1}\u0003`;
     })
     .join('');
+
+  let html = combinedText
+    .split('\n')
+    .map((line) => renderTextMarkdown(line))
+    .join('<br />');
+
+  if (katex) {
+    try {
+      html = html.replace(/(?<!\/)\b(\d+)\/(\d+)\b(?!\/)/g, (match, num, den) => {
+        try {
+          return `<span class="math-inline">${katex.renderToString(`\\frac{${num}}{${den}}`, { displayMode: false, throwOnError: false })}</span>`;
+        } catch {
+          return match;
+        }
+      });
+    } catch {
+      // Fallback safely
+    }
+  }
+
+  return html.replace(/\u0003MATH_(\d+)\u0003/g, (_, idx) => renderedMath[Number(idx)] ?? '');
 }
 
 type Segment =
@@ -462,7 +474,9 @@ function renderTextMarkdown(str: string): string {
   s = escapeHtml(s);
   s = s.replace(/~~([^~]+?)~~/g, '<del class="text-faint">$1</del>');
   s = s.replace(/\*\*\*([^*]+?)\*\*\*/g, '<strong><em>$1</em></strong>');
-  s = s.replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/\*\*((?:[^*]|\*(?!\*))+?)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|\s)\*\*(?=\S)/g, '$1');
+  s = s.replace(/(?<=\S)\*\*(?=$|[\s.,;:!?])/g, '');
   s = s.replace(/(^|[^\w*])\*([^*\n]+?)\*([^\w*]|$)/g, '$1<em>$2</em>$3');
 
   s = s.replace(/\u0002CODE_(\d+)\u0002/g, (_, idx) => {

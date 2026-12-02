@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, Info, KeyRound, Loader2, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { loginSchema, type LoginFormValues } from '@/lib/validations/auth';
 import { loginUser, logout, ApiError } from '@/lib/api/auth';
@@ -20,10 +20,10 @@ function AuthNoticeBanner() {
     return (
       <div
         role="status"
-        className="mb-5 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium"
+        className="mb-5 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-brand-tint border border-brand/25 text-brand text-sm font-medium"
       >
-        <span aria-hidden className="text-emerald-600 font-bold">✓</span>
-        Password updated. Sign in with your new password.
+        <CheckCircle2 size={16} strokeWidth={2.2} className="flex-shrink-0" aria-hidden />
+        <span>Password updated. Sign in with your new password.</span>
       </div>
     );
   }
@@ -34,9 +34,9 @@ function AuthNoticeBanner() {
         role="alert"
         className="mb-5 flex items-start gap-2.5 px-4 py-3 rounded-xl bg-warn-bg border border-warn/25 text-warn text-xs sm:text-sm font-medium leading-snug"
       >
-        <span aria-hidden className="text-warn font-bold mt-0.5">ℹ</span>
+        <ShieldAlert size={16} strokeWidth={2} className="flex-shrink-0 mt-0.5" aria-hidden />
         <span>
-          <strong>You were signed in on another device.</strong> For security, only one session can be active at a time. Sign in below to continue studying on this device.
+          <strong>New sign-in detected.</strong> Your account is currently active on another device. For security reasons, only one active session is permitted at a time. Please sign in again below to continue your learning on this device.
         </span>
       </div>
     );
@@ -48,7 +48,7 @@ function AuthNoticeBanner() {
         role="alert"
         className="mb-5 flex items-start gap-2.5 px-4 py-3 rounded-xl bg-warn-bg border border-warn/25 text-warn text-xs sm:text-sm font-medium leading-snug"
       >
-        <span aria-hidden className="text-warn font-bold mt-0.5">ℹ</span>
+        <Info size={16} strokeWidth={2} className="flex-shrink-0 mt-0.5" aria-hidden />
         <span>Your session expired. Please sign in again to continue your study streak.</span>
       </div>
     );

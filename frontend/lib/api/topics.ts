@@ -135,6 +135,59 @@ export function getCachedProgressData(): ProgressData | null {
   return readCache<ProgressData>('progressData');
 }
 
+export interface CachedTopicMatch {
+  id: string;
+  title: string;
+  subtitle: string;
+}
+
+/** Collects deduplicated topics from Home cache and any cached chapters/topics in storage. */
+export function getCachedTopicPool(): CachedTopicMatch[] {
+  if (typeof window === 'undefined') return [];
+  const seen = new Map<string, CachedTopicMatch>();
+
+  const home = getCachedHomeData();
+  if (home?.recent_topics) {
+    for (const rt of home.recent_topics) {
+      seen.set(rt.topic_id, {
+        id: rt.topic_id,
+        title: rt.topic_title,
+        subtitle: rt.subject,
+      });
+    }
+  }
+
+  for (const [, list] of curriculumCache.topicsByChapter.entries()) {
+    for (const t of list) {
+      if (t?.id && t?.title && !seen.has(t.id)) {
+        seen.set(t.id, { id: t.id, title: t.title, subtitle: 'Topic' });
+      }
+    }
+  }
+
+  for (const store of [window.localStorage, window.sessionStorage]) {
+    try {
+      for (let i = 0; i < store.length; i++) {
+        const key = store.key(i);
+        if (!key || !key.startsWith('recall:topics:')) continue;
+        const raw = store.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw) as Topic[];
+        if (!Array.isArray(parsed)) continue;
+        for (const t of parsed) {
+          if (t?.id && t?.title && !seen.has(t.id)) {
+            seen.set(t.id, { id: t.id, title: t.title, subtitle: 'Topic' });
+          }
+        }
+      }
+    } catch {
+      // Ignore storage parse issues
+    }
+  }
+
+  return Array.from(seen.values());
+}
+
 // ── getSubjects ────────────────────────────────────────────────────────────
 // Real: GET /api/v1/subjects
 
