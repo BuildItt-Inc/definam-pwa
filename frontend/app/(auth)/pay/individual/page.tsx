@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 
 import { initializeIndividualPayment, PaymentError } from '@/lib/api/payment';
+import { PublicFlowHeader } from '@/components/auth/PublicFlowHeader';
 
 const individualPaySchema = z.object({
   email: z
@@ -66,11 +67,14 @@ function IndividualPayContent() {
 
   const isThreeTerms = selectedTerms === 3;
   const priceDisplay = isThreeTerms ? '₦5,100' : '₦2,000';
+  const termSummaryLabel = isThreeTerms ? '3 terms · 360 days' : '1 term · 120 days';
 
   return (
-    <div className="min-h-screen bg-bg-0 text-ink">
-      {/* ── App bar ────────────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 px-4 h-[56px] border-b border-border-2 bg-bg-0 max-w-md mx-auto w-full">
+    <div className="min-h-screen bg-bg-0 text-ink flex flex-col">
+      <PublicFlowHeader />
+
+      {/* ── Mobile App bar ─────────────────────────────────────────────────── */}
+      <header className="lg:hidden sticky top-0 z-20 flex items-center gap-3 px-4 h-[56px] bg-bg-0/95 backdrop-blur-sm max-w-md mx-auto w-full">
         <button
           type="button"
           onClick={() => {
@@ -81,142 +85,163 @@ function IndividualPayContent() {
             }
           }}
           aria-label="Go back"
-          className="flex items-center justify-center w-9 h-9 -ml-1 rounded-lg text-ink hover:bg-ink/5 active:bg-ink/10 transition-colors"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-ink hover:bg-bg-2 active:scale-95 transition-all"
         >
-          <ArrowLeft size={19} strokeWidth={2.2} />
+          <ArrowLeft size={17} strokeWidth={2.2} />
         </button>
-        <span className="text-[17px] font-bold text-ink tracking-tight">
+        <span className="text-[16px] font-bold text-ink tracking-tight">
           Get access
         </span>
       </header>
 
       {/* ── Main content ───────────────────────────────────────────────────── */}
-      <main className="px-5 pt-6 pb-12 max-w-md mx-auto w-full">
-        <h1 className="text-[28px] font-extrabold text-ink tracking-tight leading-tight mb-1.5">
+      <main className="px-5 pt-4 pb-12 max-w-md lg:max-w-5xl lg:px-7 lg:pt-10 mx-auto w-full flex-1">
+        <h1 className="text-[28px] lg:text-[34px] font-bold text-ink tracking-tight leading-tight mb-1.5">
           Choose your plan
         </h1>
-        <p className="text-[14px] text-muted mb-6 leading-snug">
+        <p className="text-[14px] lg:text-[15px] text-muted mb-6 lg:mb-8 leading-snug">
           Pay once. No auto-renew, no surprise charges.
         </p>
 
-        {/* ── Plan options ─────────────────────────────────────────────────── */}
-        <div className="space-y-3 mb-6" role="radiogroup" aria-label="Subscription plan">
-          {/* 1 Term */}
-            <div
-              onClick={() => setSelectedTerms(1)}
-              role="radio"
-              aria-checked={selectedTerms === 1}
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === ' ' || e.key === 'Enter') setSelectedTerms(1);
-              }}
-              className={`relative flex items-center justify-between p-4 rounded-xl border-2 transition-all cursor-pointer active:scale-[0.99] ${
-                selectedTerms === 1
-                  ? 'border-ink bg-card shadow-2xs'
-                  : 'border-border bg-card hover:border-border-2'
-              }`}
-            >
-              <div className="flex items-center gap-3.5">
-                <div
-                  className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${
-                    selectedTerms === 1
-                      ? 'bg-ink text-on-ink'
-                      : 'border-2 border-border-2'
-                  }`}
-                >
-                  {selectedTerms === 1 && <Check size={12} strokeWidth={3} />}
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="lg:grid lg:grid-cols-[1.22fr_1fr] lg:gap-8 lg:items-start">
+          {/* ── Left Column: Plan Options & Included Features ───────────────── */}
+          <div className="space-y-6">
+            <div className="space-y-3" role="radiogroup" aria-label="Subscription plan">
+              {/* 1 Term */}
+              <div
+                onClick={() => setSelectedTerms(1)}
+                role="radio"
+                aria-checked={selectedTerms === 1}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') setSelectedTerms(1);
+                }}
+                className={`relative flex items-center justify-between p-4 sm:p-5 rounded-2xl border-2 transition-all cursor-pointer active:scale-[0.99] ${
+                  selectedTerms === 1
+                    ? 'border-ink bg-card shadow-2xs'
+                    : 'border-border bg-card hover:border-border-2'
+                }`}
+              >
+                <div className="flex items-center gap-3.5">
+                  <div
+                    className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${
+                      selectedTerms === 1
+                        ? 'bg-ink text-on-ink'
+                        : 'border-2 border-border-2'
+                    }`}
+                  >
+                    {selectedTerms === 1 && <Check size={12} strokeWidth={3} />}
+                  </div>
+                  <div>
+                    <span className="block text-[16px] font-bold text-ink leading-tight">
+                      1 term
+                    </span>
+                    <span className="block text-[13px] text-muted mt-0.5">
+                      120 days of full access
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span className="block text-[16px] font-bold text-ink leading-tight">
-                    1 term
+                <div className="text-right flex-shrink-0">
+                  <span className="block text-[20px] font-bold text-ink leading-tight tabular-nums">
+                    ₦2,000
                   </span>
-                  <span className="block text-[13px] text-muted mt-0.5">
-                    120 days of full access
+                  <span className="block text-[11.5px] text-muted mt-0.5">
+                    about ₦17 a day
                   </span>
                 </div>
               </div>
-              <div className="text-right flex-shrink-0">
-                <span className="block text-[20px] font-black text-ink leading-tight">
-                  ₦2,000
-                </span>
-                <span className="block text-[11px] text-muted mt-0.5">
-                  about ₦17 a day
+
+              {/* 3 Terms */}
+              <div
+                onClick={() => setSelectedTerms(3)}
+                role="radio"
+                aria-checked={selectedTerms === 3}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') setSelectedTerms(3);
+                }}
+                className={`relative flex items-center justify-between p-4 sm:p-5 rounded-2xl border-2 transition-all cursor-pointer active:scale-[0.99] ${
+                  selectedTerms === 3
+                    ? 'border-ink bg-card shadow-2xs'
+                    : 'border-border bg-card hover:border-border-2'
+                }`}
+              >
+                <div className="flex items-center gap-3.5">
+                  <div
+                    className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${
+                      selectedTerms === 3
+                        ? 'bg-ink text-on-ink'
+                        : 'border-2 border-border-2'
+                    }`}
+                  >
+                    {selectedTerms === 3 && <Check size={12} strokeWidth={3} />}
+                  </div>
+                  <div>
+                    <span className="block text-[16px] font-bold text-ink leading-tight">
+                      3 terms
+                    </span>
+                    <span className="block text-[13px] text-muted mt-0.5 hidden lg:block">
+                      Three terms of full access
+                    </span>
+                    <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-brand-tint text-brand text-[11px] font-semibold tracking-tight">
+                      Best value · Save ₦900
+                    </span>
+                  </div>
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <span className="block text-[20px] font-bold text-ink leading-tight tabular-nums">
+                    ₦5,100
+                  </span>
+                  <span className="block text-[11.5px] text-muted mt-0.5">
+                    ₦1,700 a term
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* ── Included features ────────────────────────────────────────── */}
+            <div className="rounded-2xl bg-bg-2 p-4 sm:p-5 mb-6 lg:mb-0">
+              <p className="text-[13px] font-bold text-ink mb-3">Included</p>
+              <ul className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 lg:gap-x-5 lg:gap-y-2.5">
+                <li className="flex items-start gap-2.5 text-[13.5px] text-ink font-medium leading-snug">
+                  <Check size={15} strokeWidth={2.5} className="text-brand flex-shrink-0 mt-0.5" />
+                  <span>Full secondary curriculum, SS1 to SS3</span>
+                </li>
+                <li className="flex items-start gap-2.5 text-[13.5px] text-ink font-medium leading-snug">
+                  <Check size={15} strokeWidth={2.5} className="text-brand flex-shrink-0 mt-0.5" />
+                  <span>Zikora, your AI tutor</span>
+                </li>
+                <li className="flex items-start gap-2.5 text-[13.5px] text-ink font-medium leading-snug">
+                  <Check size={15} strokeWidth={2.5} className="text-brand flex-shrink-0 mt-0.5" />
+                  <span>Daily review reminders (Day 1, 3, 7)</span>
+                </li>
+                <li className="flex items-start gap-2.5 text-[13.5px] text-ink font-medium leading-snug">
+                  <Check size={15} strokeWidth={2.5} className="text-brand flex-shrink-0 mt-0.5" />
+                  <span>One device per access code</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* ── Right Column: Order Summary + Payment Form ─────────────────── */}
+          <div className="lg:rounded-3xl lg:border lg:border-border lg:bg-card lg:p-6 lg:shadow-sm lg:sticky lg:top-8">
+            {/* Desktop Order Summary Header */}
+            <div className="hidden lg:block mb-5 pb-4 border-b border-border">
+              <h2 className="text-[16px] font-bold text-ink mb-3">Order summary</h2>
+              <div className="flex items-center justify-between text-[13.5px] text-muted mb-3">
+                <span>{termSummaryLabel}</span>
+                <span className="font-semibold text-ink tabular-nums">{priceDisplay}</span>
+              </div>
+              <div className="border-t border-border pt-3 flex items-center justify-between">
+                <span className="text-[14px] font-bold text-ink">Total</span>
+                <span className="text-[24px] font-bold text-ink tracking-tight tabular-nums">
+                  {priceDisplay}
                 </span>
               </div>
             </div>
 
-            {/* 3 Terms */}
-            <div
-              onClick={() => setSelectedTerms(3)}
-              role="radio"
-              aria-checked={selectedTerms === 3}
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === ' ' || e.key === 'Enter') setSelectedTerms(3);
-              }}
-              className={`relative flex items-center justify-between p-4 rounded-xl border-2 transition-all cursor-pointer active:scale-[0.99] ${
-                selectedTerms === 3
-                  ? 'border-ink bg-card shadow-2xs'
-                  : 'border-border bg-card hover:border-border-2'
-              }`}
-            >
-              <div className="flex items-center gap-3.5">
-                <div
-                  className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${
-                    selectedTerms === 3
-                      ? 'bg-ink text-on-ink'
-                      : 'border-2 border-border-2'
-                  }`}
-                >
-                  {selectedTerms === 3 && <Check size={12} strokeWidth={3} />}
-                </div>
-                <div>
-                  <span className="block text-[16px] font-bold text-ink leading-tight">
-                    3 terms
-                  </span>
-                  <span className="inline-block mt-1 px-2.5 py-0.5 rounded-md bg-brand-tint text-brand text-[11px] font-bold tracking-tight">
-                    Best value · Save ₦900
-                  </span>
-                </div>
-              </div>
-              <div className="text-right flex-shrink-0">
-                <span className="block text-[20px] font-black text-ink leading-tight">
-                  ₦5,100
-                </span>
-                <span className="block text-[11px] text-muted mt-0.5">
-                  ₦1,700 a term
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* ── Included features ─────────────────────────────────────────────── */}
-          <div className="mb-6 rounded-xl bg-bg-2 p-4">
-            <p className="text-[13px] font-bold text-ink mb-3">Included</p>
-            <ul className="space-y-2.5">
-              <li className="flex items-center gap-2.5 text-[14px] text-ink font-medium">
-                <Check size={16} strokeWidth={2.5} className="text-brand flex-shrink-0" />
-                Full secondary curriculum, SS1 to SS3
-              </li>
-              <li className="flex items-center gap-2.5 text-[14px] text-ink font-medium">
-                <Check size={16} strokeWidth={2.5} className="text-brand flex-shrink-0" />
-                Zikora, your AI tutor
-              </li>
-              <li className="flex items-center gap-2.5 text-[14px] text-ink font-medium">
-                <Check size={16} strokeWidth={2.5} className="text-brand flex-shrink-0" />
-                Daily review reminders (Day 1, 3, 7)
-              </li>
-              <li className="flex items-center gap-2.5 text-[14px] text-ink font-medium">
-                <Check size={16} strokeWidth={2.5} className="text-brand flex-shrink-0" />
-                One phone per access code
-              </li>
-            </ul>
-          </div>
-
-          {/* ── Payment form ─────────────────────────────────────────────────── */}
-          <form onSubmit={handleSubmit(onSubmit)} noValidate>
             <div className="mb-5">
-              <label htmlFor="email" className="block text-[13px] font-bold text-ink mb-1.5">
+              <label htmlFor="email" className="block text-[13.5px] font-semibold text-ink mb-1.5">
                 Email address
               </label>
               <input
@@ -226,8 +251,8 @@ function IndividualPayContent() {
                 spellCheck={false}
                 autoCapitalize="none"
                 placeholder="you@example.com"
-                className={`w-full h-[48px] rounded-lg border bg-card px-3.5 text-[16px] sm:text-[14px] text-ink placeholder:text-faint focus:border-ink focus:ring-2 focus:ring-[#14201B]/10 outline-none transition-all ${
-                  errors.email ? 'border-danger focus:border-danger focus:ring-[#B42318]/15' : 'border-border-2'
+                className={`w-full h-[48px] rounded-xl border bg-card px-3.5 text-[16px] sm:text-[14px] text-ink placeholder:text-faint focus:border-ink focus:ring-1 focus:ring-ink/10 outline-none transition-all ${
+                  errors.email ? 'border-danger focus:border-danger' : 'border-border-2'
                 }`}
                 {...register('email')}
               />
@@ -250,22 +275,19 @@ function IndividualPayContent() {
               </div>
             )}
 
-            {/* Divider */}
-            <div className="border-t border-border my-5" />
-
-            {/* Total row */}
-            <div className="flex items-center justify-between mb-4">
+            {/* Mobile Total Row */}
+            <div className="lg:hidden border-t border-border pt-4 mb-4 flex items-center justify-between">
               <span className="text-[15px] font-semibold text-muted">Total</span>
-              <span className="text-[22px] font-black text-ink tracking-tight">
+              <span className="text-[22px] font-bold text-ink tracking-tight tabular-nums">
                 {priceDisplay}
               </span>
             </div>
 
-            {/* CTA button — Ink primary */}
+            {/* CTA button — Ink pill */}
             <button
               type="submit"
               disabled={isLoading}
-              className="btn-primary w-full h-[50px] text-[16px] mb-3.5 cursor-pointer"
+              className="w-full h-[50px] rounded-full bg-ink text-on-ink font-semibold text-[15px] flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-60 mb-3 cursor-pointer"
             >
               {isLoading ? (
                 <>
@@ -274,37 +296,25 @@ function IndividualPayContent() {
                 </>
               ) : (
                 <>
-                  <Lock size={16} strokeWidth={2.4} aria-hidden />
+                  <Lock size={15} strokeWidth={2.2} aria-hidden />
                   Pay {priceDisplay}
                 </>
               )}
             </button>
 
-          {/* Payment method pills */}
-          <div className="flex items-center justify-center gap-2 mb-3.5">
-            <span className="px-3 py-1 rounded-lg border border-border-2 bg-card text-[11px] font-medium text-muted">
-              Card
-            </span>
-            <span className="px-3 py-1 rounded-lg border border-border-2 bg-card text-[11px] font-medium text-muted">
-              Bank transfer
-            </span>
-            <span className="px-3 py-1 rounded-lg border border-border-2 bg-card text-[11px] font-medium text-muted">
-              USSD
-            </span>
-          </div>
+            <p className="text-center text-[11.5px] text-muted leading-relaxed mb-4 max-w-xs mx-auto">
+              Card · Bank transfer · USSD. Access starts when you activate your code, not when you pay.
+            </p>
 
-          <p className="text-center text-[11px] text-muted leading-relaxed mb-6 max-w-xs mx-auto">
-            Access starts when you activate your code, not when you pay.
-          </p>
-
-          <div className="text-center text-[13px] text-muted pt-2 pb-6">
-            Already have a code?{' '}
-            <Link
-              href="/register"
-              className="font-bold text-brand hover:underline underline-offset-2"
-            >
-              Create your account
-            </Link>
+            <div className="text-center text-[13px] text-muted pt-1 lg:pt-0">
+              Already have a code?{' '}
+              <Link
+                href="/register"
+                className="font-semibold text-brand hover:underline underline-offset-2"
+              >
+                Create your account
+              </Link>
+            </div>
           </div>
         </form>
       </main>

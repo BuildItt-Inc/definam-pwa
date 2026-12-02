@@ -4,11 +4,11 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { loginSchema, type LoginFormValues } from '@/lib/validations/auth';
 import { loginUser, logout, ApiError } from '@/lib/api/auth';
-import RecallLogo from '@/components/ui/RecallLogo';
+import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 
 // ── Status banner (password reset or single-session logout notice) ────────
 function AuthNoticeBanner() {
@@ -100,166 +100,144 @@ function LoginContent() {
   }
 
   return (
-    <div className="min-h-screen bg-bg-0 flex flex-col justify-center px-4 py-8 sm:py-12">
-      <div className="w-full max-w-[390px] mx-auto">
-        {/* Back navigation button */}
-        <button
-          type="button"
-          onClick={() => {
-            if (window.history.length > 1) {
-              router.back();
-            } else {
-              router.push('/');
-            }
-          }}
-          aria-label="Go back"
-          className="text-ink -ml-1 mb-2 p-1.5 text-ink/80 hover:text-ink active:scale-95 transition-all inline-flex items-center"
-        >
-          <ChevronLeft size={24} strokeWidth={2} />
-        </button>
+    <AuthSplitShell>
+      {/* Page header */}
+      <h1 className="text-[28px] sm:text-[32px] font-bold text-ink tracking-tight mb-1.5 leading-tight">
+        Welcome back
+      </h1>
+      <p className="text-[14.5px] text-muted mb-6">
+        Sign in to keep your streak going.
+      </p>
 
-        {/* Brand logo mark */}
-        <div className="mb-3">
-          <RecallLogo markOnly className="h-10 w-10 text-brand" />
+      {/* Status / reset success / logout notice */}
+      <Suspense fallback={null}>
+        <AuthNoticeBanner />
+      </Suspense>
+
+      {/* Global error banner */}
+      {bannerError && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-danger/25 bg-danger-bg px-4 py-3 text-[13.5px] text-danger font-medium"
+        >
+          {bannerError}
+        </div>
+      )}
+
+      {/* Sign in form */}
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+        {/* Username */}
+        <div>
+          <label htmlFor="username" className="block text-[13.5px] font-semibold text-ink mb-1.5">
+            Username
+          </label>
+          <input
+            id="username"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="e.g. chisom123"
+            className={`w-full rounded-xl border ${
+              errors.username ? 'border-danger' : 'border-border-2'
+            } bg-card px-4 py-3 text-[16px] sm:text-[14.5px] text-ink placeholder:text-faint focus:border-ink focus:ring-1 focus:ring-ink/10 focus:outline-none transition-all touch-manipulation`}
+            {...register('username')}
+          />
+          {errors.username && (
+            <p className="mt-1 text-xs text-danger font-medium">{errors.username.message}</p>
+          )}
         </div>
 
-        {/* Page header */}
-        <h1 className="text-[28px] sm:text-[30px] font-bold text-ink tracking-tight mb-1.5 leading-tight">
-          Welcome back
-        </h1>
-        <p className="text-[14.5px] text-muted mb-6">
-          Sign in to keep your streak going.
-        </p>
-
-        {/* Status / reset success / logout notice */}
-        <Suspense fallback={null}>
-          <AuthNoticeBanner />
-        </Suspense>
-
-        {/* Global error banner */}
-        {bannerError && (
-          <div
-            role="alert"
-            className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13.5px] text-red-700 font-medium"
-          >
-            {bannerError}
-          </div>
-        )}
-
-        {/* Sign in form */}
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-          {/* Username */}
-          <div>
-            <label htmlFor="username" className="block text-[14px] font-bold text-ink mb-1.5">
-              Username
+        {/* Password */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label htmlFor="password" className="text-[13.5px] font-semibold text-ink">
+              Password
             </label>
+            <Link
+              href="/forgot-password"
+              className="text-[13px] font-semibold text-brand underline underline-offset-2 hover:text-brand-dark"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
             <input
-              id="username"
-              type="text"
-              autoComplete="username"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              placeholder="e.g. chisom123"
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              placeholder="Your password"
               className={`w-full rounded-xl border ${
-                errors.username ? 'border-danger' : 'border-border-2'
-              } bg-card px-4 py-3 text-[16px] sm:text-[14.5px] text-ink placeholder:text-faint focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none transition-all touch-manipulation`}
-              {...register('username')}
+                errors.password ? 'border-danger' : 'border-border-2'
+              } bg-card px-4 py-3 pr-11 text-[16px] sm:text-[14.5px] text-ink placeholder:text-faint focus:border-ink focus:ring-1 focus:ring-ink/10 focus:outline-none transition-all touch-manipulation`}
+              {...register('password')}
             />
-            {errors.username && (
-              <p className="mt-1 text-xs text-danger font-medium">{errors.username.message}</p>
-            )}
+            <button
+              type="button"
+              onClick={() => setShowPassword((p) => !p)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-faint hover:text-ink transition-colors"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff size={18} strokeWidth={2} /> : <Eye size={18} strokeWidth={2} />}
+            </button>
           </div>
-
-          {/* Password */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="password" className="text-[14px] font-bold text-ink">
-                Password
-              </label>
-              <Link
-                href="/forgot-password"
-                className="text-[13px] font-bold text-brand hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <div className="relative">
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                placeholder="Your password"
-                className={`w-full rounded-xl border ${
-                  errors.password ? 'border-danger' : 'border-border-2'
-                } bg-card px-4 py-3 pr-11 text-[16px] sm:text-[14.5px] text-ink placeholder:text-faint focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none transition-all touch-manipulation`}
-                {...register('password')}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((p) => !p)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-faint hover:text-ink transition-colors"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff size={18} strokeWidth={2} /> : <Eye size={18} strokeWidth={2} />}
-              </button>
-            </div>
-            {errors.password && (
-              <p className="mt-1 text-xs text-danger font-medium">{errors.password.message}</p>
-            )}
-          </div>
-
-          {/* Submit CTA — Ink primary */}
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="btn-primary w-full mt-2 min-h-[48px] text-[15.5px]"
-          >
-            {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : 'Sign in'}
-          </button>
-        </form>
-
-        {/* Divider */}
-        <div className="relative my-7">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-border" />
-          </div>
-          <div className="relative flex justify-center text-[12.5px]">
-            <span className="bg-bg-0 px-3 font-medium text-muted">
-              New to Recall?
-            </span>
-          </div>
+          {errors.password && (
+            <p className="mt-1 text-xs text-danger font-medium">{errors.password.message}</p>
+          )}
         </div>
 
-        {/* Access code CTA */}
-        <Link
-          href="/register"
-          className="w-full rounded-xl border border-border-2 bg-card py-3.5 text-[15px] font-bold text-ink shadow-xs hover:bg-bg-2 active:scale-[0.99] transition-all text-center block"
+        {/* Submit CTA — Ink pill */}
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="w-full mt-2 min-h-[50px] rounded-full bg-ink text-on-ink font-semibold text-[15px] flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-60"
         >
-          I have an access code
-        </Link>
+          {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : 'Sign in'}
+        </button>
+      </form>
 
-        {/* Get access link */}
-        <div className="text-center mt-5">
-          <Link
-            href="/pay/individual"
-            className="text-[14.5px] font-bold text-brand underline underline-offset-4 hover:text-brand-dark transition-colors"
-          >
-            Get access
-          </Link>
+      {/* Divider */}
+      <div className="relative my-6">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-border" />
         </div>
-
-        {/* Admin link */}
-        <div className="text-center mt-8">
-          <Link
-            href="/admin/login"
-            className="text-xs text-muted hover:text-ink transition-colors"
-          >
-            School administrator portal
-          </Link>
+        <div className="relative flex justify-center text-[12px]">
+          <span className="bg-bg-0 px-3 font-medium text-muted">
+            New to Recall?
+          </span>
         </div>
       </div>
-    </div>
+
+      {/* Access code CTA */}
+      <Link
+        href="/register"
+        className="w-full min-h-[48px] rounded-full border border-border bg-bg-2/80 py-3 text-[14.5px] font-semibold text-ink hover:bg-bg-2 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+      >
+        <KeyRound size={15} strokeWidth={2} className="text-muted" />
+        <span>I have an access code</span>
+      </Link>
+
+      {/* Get access link */}
+      <div className="text-center mt-5">
+        <Link
+          href="/pay/individual"
+          className="text-[14px] font-semibold text-brand hover:text-brand-dark transition-colors"
+        >
+          Get access
+        </Link>
+      </div>
+
+      {/* Admin link */}
+      <div className="text-center mt-8">
+        <Link
+          href="/admin/login"
+          className="text-[12.5px] text-muted underline underline-offset-2 hover:text-ink transition-colors"
+        >
+          School administrator portal
+        </Link>
+      </div>
+    </AuthSplitShell>
   );
 }
 

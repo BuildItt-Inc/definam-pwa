@@ -203,19 +203,24 @@ function ChaptersView({ subjectName }: { subjectName: string }) {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 py-5 sm:py-7">
       {/* Subject Header */}
-      <div className="mb-5">
-        <h2 className="text-[24px] sm:text-[28px] font-bold leading-tight tracking-tight text-ink">
-          {subjectName}
-        </h2>
-        <p className="mt-1 text-[13.5px] text-muted">
-          {chapters.length} {chapters.length === 1 ? 'chapter' : 'chapters'} · {totalTopics}{' '}
-          {totalTopics === 1 ? 'topic' : 'topics'}
-        </p>
+      <div className="mb-5 flex items-center gap-3.5 lg:block">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-ink-2 lg:hidden flex-shrink-0">
+          <Icon size={20} strokeWidth={1.75} />
+        </span>
+        <div>
+          <h2 className="text-[24px] sm:text-[28px] font-bold leading-tight tracking-tight text-ink">
+            {subjectName}
+          </h2>
+          <p className="mt-0.5 text-[13.5px] text-muted">
+            {chapters.length} {chapters.length === 1 ? 'chapter' : 'chapters'} · {totalTopics}{' '}
+            {totalTopics === 1 ? 'topic' : 'topics'}
+          </p>
+        </div>
       </div>
 
       {/* Level segmented pill tabs */}
       {levels.length > 1 && activeLevel && (
-        <div className="mb-5 inline-flex items-center rounded-xl border border-border bg-bg-2 p-1">
+        <div className="mb-5 grid grid-cols-3 lg:inline-flex items-center rounded-full border border-border bg-bg-2 p-1">
           {levels.map((level) => {
             const active = level === activeLevel;
             return (
@@ -223,7 +228,7 @@ function ChaptersView({ subjectName }: { subjectName: string }) {
                 key={level}
                 type="button"
                 onClick={() => setSelectedLevel(level)}
-                className={`rounded-lg px-4 py-1.5 text-[13px] font-semibold transition-all ${
+                className={`rounded-full px-5 py-1.5 text-[13px] font-semibold transition-all ${
                   active
                     ? 'bg-card text-ink shadow-xs'
                     : 'text-muted hover:text-ink'
@@ -292,6 +297,22 @@ function ChaptersView({ subjectName }: { subjectName: string }) {
               );
             })}
           </div>
+          {/* Mobile sticky bottom CTA */}
+          {firstUnfinished && (
+            <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom,0px))] mt-6 pt-2 lg:hidden">
+              <Link
+                href={`/student/learn/${firstUnfinished.id}?view=topics&chapterId=${firstUnfinished.id}&name=${encodeURIComponent(
+                  firstUnfinished.title,
+                )}&subject=${encodeURIComponent(subjectName)}`}
+                prefetch
+                className="flex w-full min-h-[48px] items-center justify-center rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-on-ink shadow-md hover:opacity-90 active:scale-[0.99] transition-all"
+              >
+                {completedChapters === 0 && overallProgressPercent === 0
+                  ? 'Start first chapter'
+                  : 'Continue studying'}
+              </Link>
+            </div>
+          )}
         </div>
 
         {/* Sticky Desktop Subject Progress Summary Card */}
@@ -323,14 +344,11 @@ function ChaptersView({ subjectName }: { subjectName: string }) {
                 firstUnfinished.title,
               )}&subject=${encodeURIComponent(subjectName)}`}
               prefetch
-              className="btn-primary w-full"
+              className="flex w-full min-h-[46px] items-center justify-center rounded-full bg-ink px-5 py-2.5 text-[14.5px] font-semibold text-on-ink hover:opacity-90 active:scale-[0.98] transition-all"
             >
-              <span>
-                {completedChapters === 0 && overallProgressPercent === 0
-                  ? 'Start first chapter'
-                  : 'Continue studying'}
-              </span>
-              <ArrowRight size={16} strokeWidth={2.2} />
+              {completedChapters === 0 && overallProgressPercent === 0
+                ? 'Start first chapter'
+                : 'Continue studying'}
             </Link>
           </aside>
         )}
@@ -442,16 +460,13 @@ function TopicsView({
               <Link
                 href={`/student/learn/${nextTopic.id}?title=${encodeURIComponent(nextTopic.title)}&subject=${encodeURIComponent(subjectName)}`}
                 prefetch
-                className="btn-primary w-full shadow-md"
+                className="flex w-full min-h-[48px] items-center justify-center rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-on-ink shadow-md hover:opacity-90 active:scale-[0.99] transition-all"
               >
-                <span>
-                  {completedCount === 0
-                    ? 'Start first topic'
-                    : firstUnstartedIdx >= 0
-                      ? 'Continue next topic'
-                      : 'Review first topic'}
-                </span>
-                <ArrowRight size={17} strokeWidth={2.2} />
+                {completedCount === 0
+                  ? 'Start first topic'
+                  : firstUnstartedIdx >= 0
+                    ? 'Continue next topic'
+                    : 'Review first topic'}
               </Link>
             </div>
           )}
@@ -479,16 +494,13 @@ function TopicsView({
             <Link
               href={`/student/learn/${nextTopic.id}?title=${encodeURIComponent(nextTopic.title)}&subject=${encodeURIComponent(subjectName)}`}
               prefetch
-              className="btn-primary w-full"
+              className="flex w-full min-h-[46px] items-center justify-center rounded-full bg-ink px-5 py-2.5 text-[14.5px] font-semibold text-on-ink hover:opacity-90 active:scale-[0.98] transition-all"
             >
-              <span>
-                {completedCount === 0
-                  ? 'Start first topic'
-                  : firstUnstartedIdx >= 0
-                    ? 'Continue next topic'
-                    : 'Review first topic'}
-              </span>
-              <ArrowRight size={16} strokeWidth={2.2} />
+              {completedCount === 0
+                ? 'Start first topic'
+                : firstUnstartedIdx >= 0
+                  ? 'Continue next topic'
+                  : 'Review first topic'}
             </Link>
 
             <p className="text-[12px] leading-relaxed text-muted">
@@ -1134,6 +1146,7 @@ function LearningFlow({
   const [questionIndex, setQuestionIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [showScoreSummary, setShowScoreSummary] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
   // +1 advancing (Continue/Next), -1 going back — drives which direction the
   // slide+fade transition animates in (see stepSlide in lib/motion.ts).
   const [direction, setDirection] = useState(1);
@@ -1274,7 +1287,7 @@ function LearningFlow({
         topicId={topicId}
         subjectName={subjectName}
         onBack={handleBack}
-        onExit={onExit}
+        onExit={() => setShowExitConfirm(true)}
       />
 
       <div className="flex-1 lg:grid lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_400px] min-h-0">
@@ -1354,6 +1367,48 @@ function LearningFlow({
         {/* Desktop docked Zikora sidebar */}
         <TopicZikoraSidebar topicId={topicId} topicTitle={topicTitle} />
       </div>
+
+      {/* Exit lesson confirmation sheet (mobile) / modal (desktop) */}
+      {showExitConfirm && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="exit-lesson-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowExitConfirm(false);
+          }}
+        >
+          <div className="w-full sm:max-w-[380px] rounded-t-3xl sm:rounded-3xl bg-card border-t sm:border border-border px-5 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] sm:p-6 shadow-2xl">
+            <div className="mx-auto mb-4 h-1 w-9 rounded-full bg-border-2 sm:hidden" />
+            <h2 id="exit-lesson-title" className="text-[19px] font-bold text-ink leading-snug">
+              Leave this lesson?
+            </h2>
+            <p className="mt-1.5 text-[13.5px] text-muted leading-relaxed">
+              Your place is saved. You can pick up where you stopped.
+            </p>
+            <div className="mt-5 space-y-2.5">
+              <button
+                type="button"
+                onClick={() => setShowExitConfirm(false)}
+                className="w-full min-h-[48px] rounded-full bg-ink text-on-ink text-[15px] font-semibold hover:opacity-90 active:scale-[0.99] transition-all"
+              >
+                Keep learning
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExitConfirm(false);
+                  onExit();
+                }}
+                className="w-full min-h-[48px] rounded-full bg-bg-2 text-ink text-[15px] font-semibold hover:bg-bg-3 active:scale-[0.99] transition-all"
+              >
+                Leave lesson
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1389,18 +1444,18 @@ function BrowseDetailInner({ topicId }: { topicId: string }) {
   // view=chapters or view=topics → browse layout with clean header
   return (
     <div className="flex min-h-screen flex-col bg-bg-0">
-      <header className="sticky top-0 z-20 border-b border-border bg-card px-4 sm:px-6 py-3 pt-[calc(env(safe-area-inset-top)+12px)]">
+      <header className="sticky top-0 z-20 bg-bg-0/95 backdrop-blur-sm px-4 sm:px-6 py-3 pt-[calc(env(safe-area-inset-top)+12px)]">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => router.back()}
               aria-label="Go back"
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-ink hover:bg-bg-2 active:scale-95 transition-all"
+              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-border bg-card text-ink hover:bg-bg-2 active:scale-95 transition-all"
             >
-              <ArrowLeft size={20} strokeWidth={2} />
+              <ArrowLeft size={16} strokeWidth={2.2} />
             </button>
-            <h1 className="min-w-0 truncate text-[16px] font-bold text-ink">
+            <h1 className="min-w-0 truncate text-[15px] font-semibold text-ink">
               {isChaptersView ? 'Subjects' : isTopicsView && subjectName ? subjectName : name}
             </h1>
           </div>
