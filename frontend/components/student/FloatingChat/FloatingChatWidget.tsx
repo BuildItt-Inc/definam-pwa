@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useParams, usePathname, useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useParams, usePathname } from 'next/navigation';
 import {
   MessageCircle,
   Sparkles,
@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { ZikoraLogo } from '@/components/student/ZikoraLogo';
 import { useFloatingChat } from './FloatingChatContext';
-import { ChatMessageItem } from '@/components/student/ChatMessageItem';
+import { ChatMessageItem, QuizResultsCard } from '@/components/student/ChatMessageItem';
 import { useTopicChat } from '@/hooks/useTopicChat';
 import { getStudentProfile } from '@/lib/utils/studentProfile';
 
@@ -22,7 +22,7 @@ const GENERAL_STARTER_PROMPTS = [
   { label: 'Explain a topic simply', prompt: 'Help me understand a tricky concept simply.' },
   {
     label: 'Quiz me',
-    prompt: 'Quiz me with one multiple-choice question (options A, B, C, D) and score my answer.',
+    prompt: 'Quiz me with one multiple-choice question (A, B, C, D) in [QUIZ] format and score my answer.',
   },
   { label: 'Give me study tips', prompt: 'Give me a practical study plan for today.' },
 ];
@@ -32,7 +32,7 @@ const TOPIC_STARTER_PROMPTS = [
   { label: 'Give me an example', prompt: 'Give me a worked example for this topic.' },
   {
     label: 'Quiz me',
-    prompt: 'Quiz me on this topic one question at a time with options A, B, C, D and rate my answer.',
+    prompt: 'Quiz me on this topic one question at a time (A, B, C, D) in [QUIZ] format and rate my answer.',
   },
 ];
 
@@ -119,8 +119,9 @@ function FloatingChatPanel({
   onSeedConsumed: () => void;
   onClose: () => void;
 }) {
-  const router = useRouter();
+  const { sidebarCollapsed } = useFloatingChat();
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showQuizResults, setShowQuizResults] = useState(false);
   const seedSentRef = useRef(false);
 
   const {
@@ -131,7 +132,9 @@ function FloatingChatPanel({
     confirmingClear,
     isClearing,
     quizScore,
+    quizOutcomes,
     recordQuizOutcome,
+    resetQuiz,
     handleClearClick,
     submitMessage,
     handleSubmit,
@@ -146,13 +149,32 @@ function FloatingChatPanel({
     followIfPinned,
   } = useTopicChat({ topicId });
 
+  const quizNumberByMessageIndex = useMemo(() => {
+    const map = new Map<number, number>();
+    let count = 0;
+    messages.forEach((m, idx) => {
+      if (m.role === 'assistant' && m.content.includes('[QUIZ]')) {
+        count += 1;
+        map.set(idx, count);
+      }
+    });
+    return map;
+  }, [messages]);
+
   const profile = getStudentProfile();
   const studentName = profile?.name?.trim() || '';
   const starters = topicId ? TOPIC_STARTER_PROMPTS : GENERAL_STARTER_PROMPTS;
 
-  // Lock background page scroll while chat is open (Android Chrome & iOS Safari)
+  useEffect(() => {
+    if (messages.length === 0) setShowQuizResults(false);
+  }, [messages.length]);
+
+  // Lock background page scroll while chat is open — mobile only
+  // (on desktop the panel is a side drawer; the page behind it stays scrollable)
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    // Skip scroll-lock on desktop — it causes the layout to jump
+    if (window.innerWidth >= 768) return;
 
     const scrollY = window.scrollY;
     const html = document.documentElement;
@@ -214,12 +236,14 @@ function FloatingChatPanel({
     void submitMessage(seedMessage);
   }, [seedMessage, onSeedConsumed, submitMessage]);
 
+  const sidebarOffsetClass = sidebarCollapsed ? 'md:left-[68px]' : 'md:left-[220px]';
+
   return (
     <div
       className={
         isFullscreen
-          ? 'fixed inset-0 z-[70] flex overflow-hidden overscroll-none bg-bg-0'
-          : 'fixed inset-0 z-[60] flex items-end justify-center bg-black/45 backdrop-blur-[2px] md:items-stretch md:justify-end overflow-hidden overscroll-none touch-none'
+          ? `fixed inset-0 ${sidebarOffsetClass} z-[60] flex overflow-hidden overscroll-none bg-bg-0 transition-[left] duration-200 ease-out`
+          : `fixed inset-0 ${sidebarOffsetClass} z-[60] flex items-end justify-center bg-black/45 backdrop-blur-[2px] md:items-stretch md:justify-end md:bg-transparent md:backdrop-blur-none md:pointer-events-none overflow-hidden overscroll-none touch-none transition-[left] duration-200 ease-out`
       }
       onClick={(e) => {
         if (!isFullscreen && e.target === e.currentTarget) onClose();
@@ -228,8 +252,8 @@ function FloatingChatPanel({
       <div
         className={
           isFullscreen
-            ? 'relative flex h-full w-full flex-col bg-bg-0 overscroll-none'
-            : 'page-enter relative flex h-[min(88dvh,680px)] max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-bg-0 shadow-2xl md:h-full md:w-[440px] md:rounded-none md:border-t-0 md:border-l overscroll-none'
+            ? 'relative flex h-full w-full flex-col bg-bg-0 overscroll-none md:pointer-events-auto'
+            : 'page-enter relative flex h-[min(88dvh,680px)] max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-2xl border-t border-border bg-bg-0 shadow-2xl md:pointer-events-auto md:h-full md:w-[420px] md:rounded-none md:border-t-0 md:border-l overscroll-none'
         }
       >
         {/* ── Header ── */}
@@ -273,19 +297,12 @@ function FloatingChatPanel({
               </button>
             ))}
 
-          {/* Expand / Open full workspace on desktop or fullscreen on mobile */}
+          {/* Expand / collapse full right-side chat pane while preserving sidebar */}
           <button
             type="button"
-            onClick={() => {
-              if (typeof window !== 'undefined' && window.innerWidth >= 768) {
-                onClose();
-                router.push(topicId ? `/student/chat?topicId=${encodeURIComponent(topicId)}` : '/student/chat');
-              } else {
-                setIsFullscreen((f) => !f);
-              }
-            }}
-            aria-label={isFullscreen ? 'Exit full screen' : 'Expand workspace'}
-            title={isFullscreen ? 'Exit full screen' : 'Expand to workspace'}
+            onClick={() => setIsFullscreen((f) => !f)}
+            aria-label={isFullscreen ? 'Restore compact panel' : 'Expand chat panel'}
+            title={isFullscreen ? 'Restore compact panel' : 'Expand chat panel'}
             className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-bg-2 hover:text-ink active:scale-95"
           >
             {isFullscreen ? (
@@ -347,21 +364,53 @@ function FloatingChatPanel({
                 </div>
               </div>
             ) : (
-              messages.map((msg, index) => {
-                const isLast = index === messages.length - 1;
-                const isLastAssistant = isLast && msg.role === 'assistant';
-                return (
-                  <ChatMessageItem
-                    key={index}
-                    message={msg}
-                    isStreaming={isLastAssistant && isLoading}
-                    interactiveDisabled={isLoading || !isLast}
-                    onStreamAdvance={followIfPinned}
-                    onSelectOption={(reply) => void submitMessage(reply)}
-                    onScored={recordQuizOutcome}
+              <>
+                {messages.map((msg, index) => {
+                  const isLast = index === messages.length - 1;
+                  const isLastAssistant = isLast && msg.role === 'assistant';
+                  return (
+                    <div key={index} className="space-y-2.5">
+                      <ChatMessageItem
+                        message={msg}
+                        isStreaming={isLastAssistant && isLoading}
+                        interactiveDisabled={isLoading || !isLast}
+                        questionNumber={quizNumberByMessageIndex.get(index)}
+                        onStreamAdvance={followIfPinned}
+                        onSelectOption={(reply) => void submitMessage(reply)}
+                        onScored={recordQuizOutcome}
+                      />
+                      {isLast && msg.role === 'assistant' && !isLoading && quizOutcomes.length >= 2 && !showQuizResults && (
+                        <button
+                          type="button"
+                          onClick={() => setShowQuizResults(true)}
+                          className="rounded-full border border-brand/30 bg-brand-tint px-3.5 py-1.5 text-[12.5px] font-semibold text-brand hover:opacity-90 active:scale-[0.98] transition-all"
+                        >
+                          View quiz summary ({quizScore.correct}/{quizScore.total})
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                {showQuizResults && quizOutcomes.length > 0 && (
+                  <QuizResultsCard
+                    outcomes={quizOutcomes}
+                    onReviewMissed={(missedQuestions) => {
+                      setShowQuizResults(false);
+                      void submitMessage(
+                        `Help me review the question(s) I missed: ${missedQuestions.join('; ')}`,
+                      );
+                    }}
+                    onNewQuiz={() => {
+                      setShowQuizResults(false);
+                      resetQuiz();
+                      void submitMessage(
+                        'Start a fresh quiz with one multiple-choice question (A, B, C, D) in [QUIZ] format.',
+                      );
+                    }}
+                    onBackToTopic={onClose}
                   />
-                );
-              })
+                )}
+              </>
             )}
             <div ref={messagesEndRef} />
           </div>
@@ -385,7 +434,7 @@ function FloatingChatPanel({
           className="shrink-0 overscroll-none border-t border-border bg-card px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+18px)] md:pb-5 w-full box-border"
         >
           <div
-            className={`flex items-center gap-2.5 rounded-2xl border border-border-2 bg-bg-0 px-3.5 py-2.5 min-h-[48px] focus-within:border-ink/40 focus-within:ring-2 focus-within:ring-ink/5 transition-all w-full max-w-full box-border ${
+            className={`flex items-center gap-2.5 rounded-full border border-border-2 bg-bg-0 px-4 py-2 min-h-[48px] focus-within:border-ink/40 focus-within:ring-2 focus-within:ring-ink/5 transition-all w-full max-w-full box-border ${
               isFullscreen ? 'mx-auto max-w-3xl' : ''
             }`}
           >
@@ -401,7 +450,7 @@ function FloatingChatPanel({
               type="submit"
               disabled={isLoading || !inputMessage.trim()}
               aria-label="Send message"
-              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-ink text-on-ink transition-all hover:opacity-90 disabled:bg-bg-2 disabled:text-faint active:scale-95"
+              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-ink text-on-ink transition-all hover:opacity-90 disabled:bg-bg-2 disabled:text-faint active:scale-95"
             >
               <ArrowUp size={15} strokeWidth={2.5} />
             </button>

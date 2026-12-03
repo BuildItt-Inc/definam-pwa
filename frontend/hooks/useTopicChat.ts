@@ -20,6 +20,11 @@ export interface UseTopicChatOptions {
   inlineErrorFallback?: boolean;
 }
 
+export interface QuizOutcome {
+  question?: string;
+  correct: boolean;
+}
+
 export function useTopicChat({
   topicId,
   initialMessages = [],
@@ -38,6 +43,7 @@ export function useTopicChat({
     correct: 0,
     total: 0,
   });
+  const [quizOutcomes, setQuizOutcomes] = useState<QuizOutcome[]>([]);
 
   const confirmTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scroll = useSmartChatScroll();
@@ -78,11 +84,17 @@ export function useTopicChat({
     followIfPinned();
   }, [messages.length, followIfPinned]);
 
-  const recordQuizOutcome = useCallback((correct: boolean) => {
+  const recordQuizOutcome = useCallback((correct: boolean, question?: string) => {
     setQuizScore((prev) => ({
       correct: prev.correct + (correct ? 1 : 0),
       total: prev.total + 1,
     }));
+    setQuizOutcomes((prev) => [...prev, { question, correct }]);
+  }, []);
+
+  const resetQuiz = useCallback(() => {
+    setQuizScore({ correct: 0, total: 0 });
+    setQuizOutcomes([]);
   }, []);
 
   const handleClearClick = useCallback(() => {
@@ -98,6 +110,7 @@ export function useTopicChat({
       .then(() => {
         setMessages([]);
         setQuizScore({ correct: 0, total: 0 });
+        setQuizOutcomes([]);
         setCachedChatHistory(topicId, []);
       })
       .catch(() => toast.error('Could not clear chat', 'Please try again.'))
@@ -218,7 +231,9 @@ export function useTopicChat({
     confirmingClear,
     isClearing,
     quizScore,
+    quizOutcomes,
     recordQuizOutcome,
+    resetQuiz,
     handleClearClick,
     submitMessage,
     handleSubmit,

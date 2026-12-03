@@ -10,6 +10,7 @@ import {
   AlertCircle,
   ArrowRight,
   Building2,
+  Check,
   CheckCircle2,
   Loader2,
   Mail,
@@ -18,10 +19,9 @@ import {
 import { motion } from 'framer-motion';
 
 import { verifyPayment } from '@/lib/api/payment';
-import type { VerifyOrgPaymentResponse } from '@/types/payment';
 import { InfoCard } from '@/components/ui/InfoCard';
 import { useCelebration } from '@/components/ui/celebration/CelebrationContext';
-import { toast } from '@/lib/toast';
+import { PublicFlowHeader } from '@/components/auth/PublicFlowHeader';
 import { staggerContainer, staggerItem, scaleTap, standardEasing } from '@/lib/motion';
 
 // ── State type ─────────────────────────────────────────────────────────────
@@ -170,49 +170,48 @@ function CallbackContent() {
       >
         {/* Success badge */}
         <motion.div variants={staggerItem} className="mb-5">
-          <div className="relative inline-flex">
-            <div className="w-[72px] h-[72px] rounded-full bg-success-bg flex items-center justify-center">
-              <CheckCircle2 size={36} strokeWidth={1.75} className="text-success" aria-hidden />
+          <div className="w-[62px] h-[62px] rounded-full bg-brand/10 flex items-center justify-center ring-8 ring-brand/10">
+            <div className="w-12 h-12 rounded-full bg-brand flex items-center justify-center shadow-sm">
+              <Check size={24} strokeWidth={2.8} className="text-white" aria-hidden />
             </div>
-            {/* Pulse ring */}
-            <span className="absolute inset-0 rounded-full animate-ping bg-success-bg opacity-60" />
           </div>
         </motion.div>
 
         {/* Heading */}
         <motion.div variants={staggerItem} className="mb-5">
-          <h1 className="font-black text-[28px] text-ink tracking-tight leading-none mb-2">
-            Payment Confirmed!
+          <h1 className="font-bold text-[26px] sm:text-[28px] text-ink tracking-tight leading-tight mb-1.5">
+            Payment confirmed
           </h1>
-          <p className="text-[13px] text-muted leading-snug max-w-[280px] mx-auto">
-            Your access has been activated and your receipt sent to:
+          <p className="text-[14px] text-muted leading-snug max-w-[300px] mx-auto">
+            Your access code is active and ready.
           </p>
-          <p className="mt-2 text-[13px] font-bold text-ink break-all bg-bg-2 border border-border px-3 py-1.5 rounded-xl inline-block max-w-full">
-            {state.email}
-          </p>
+          <div className="mt-3.5 inline-flex items-center gap-2 rounded-full bg-bg-2 border border-border px-3.5 py-1.5 text-[12.5px] font-medium text-ink max-w-full">
+            <Mail size={13} strokeWidth={2} className="text-muted flex-shrink-0" aria-hidden />
+            <span className="truncate">{state.email}</span>
+          </div>
         </motion.div>
 
         {/* Next steps */}
         <motion.div variants={staggerItem} className="w-full mb-6">
-          <InfoCard className="px-4 py-4 text-left">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted mb-3.5">
-              What to do next
+          <div className="rounded-2xl bg-bg-2 px-5 py-4 text-left">
+            <p className="text-[13px] font-bold text-ink mb-3">
+              What happens next
             </p>
-            <ol className="space-y-3">
+            <ol className="space-y-2.5">
               {[
-                'Your subscription is active and attached to this session.',
-                'Click "Complete Account Setup" below to choose your username and password.',
-                'Your account will be automatically activated — no code typing needed.',
+                'Your subscription is active and linked to this session.',
+                'Choose your username and password to finish setup.',
+                'Your account activates automatically. No code typing needed.',
               ].map((step, i) => (
-                <li key={i} className="flex items-start gap-3 text-[13px] text-ink/80 leading-snug">
-                  <span className="w-5 h-5 bg-brand text-white rounded-full text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                <li key={i} className="flex items-start gap-3 text-[13px] text-muted leading-snug">
+                  <span className="w-4 text-[12.5px] font-semibold text-faint flex-shrink-0 tabular-nums">
                     {i + 1}
                   </span>
-                  {step}
+                  <span>{step}</span>
                 </li>
               ))}
             </ol>
-          </InfoCard>
+          </div>
         </motion.div>
 
         {/* CTAs */}
@@ -220,22 +219,21 @@ function CallbackContent() {
           <motion.div {...scaleTap}>
             <Link
               href={`/register?code=${encodeURIComponent(state.accessCode)}&email=${encodeURIComponent(state.email)}`}
-              className="w-full min-h-[52px] bg-brand text-white rounded-xl font-bold text-[15px] tracking-tight flex items-center justify-center gap-2 hover:bg-brand-dark transition-colors shadow-brand"
+              className="w-full min-h-[50px] bg-ink text-on-ink rounded-full font-semibold text-[15px] flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-sm"
             >
-              <CheckCircle2 size={18} strokeWidth={2.2} aria-hidden />
-              Complete Account Setup →
+              Complete account setup
             </Link>
           </motion.div>
 
-          <motion.div {...scaleTap}>
+          <p className="text-[13px] text-muted pt-1">
+            Already have an account?{' '}
             <Link
               href="/login"
-              className="w-full min-h-[48px] bg-bg-0 border border-border-2 text-ink rounded-xl font-bold text-[14px] tracking-tight flex items-center justify-center gap-2 hover:bg-bg-2 transition-colors"
+              className="font-semibold text-brand underline underline-offset-2 hover:text-brand-dark transition-colors"
             >
-              Already have an account? Sign In
-              <ArrowRight size={15} strokeWidth={2.2} aria-hidden />
+              Sign in
             </Link>
-          </motion.div>
+          </p>
         </motion.div>
       </motion.div>
     );
@@ -414,16 +412,20 @@ function LoadingFallback() {
 
 export default function CallbackPage() {
   return (
-    <div className="min-h-screen bg-bg-0">
-      {/* App bar */}
-      <header className="flex items-center px-4 h-[56px] border-b border-border bg-bg-0 sticky top-0 z-10">
-        <span className="text-[15px] font-bold text-ink tracking-tight">Payment</span>
+    <div className="min-h-screen bg-bg-0 flex flex-col">
+      <PublicFlowHeader />
+
+      {/* Mobile App bar */}
+      <header className="lg:hidden flex items-center justify-center px-4 h-[52px] bg-bg-0 sticky top-0 z-10">
+        <span className="text-[14px] font-bold text-ink tracking-tight">Payment</span>
       </header>
 
-      <main className="px-5 pt-8 pb-16 sm:max-w-md sm:mx-auto sm:pt-12">
-        <Suspense fallback={<LoadingFallback />}>
-          <CallbackContent />
-        </Suspense>
+      <main className="flex-1 flex items-center justify-center px-5 pt-4 pb-14 lg:py-12">
+        <div className="w-full max-w-[460px] lg:rounded-3xl lg:border lg:border-border lg:bg-card lg:px-10 lg:py-10 lg:shadow-xs">
+          <Suspense fallback={<LoadingFallback />}>
+            <CallbackContent />
+          </Suspense>
+        </div>
       </main>
     </div>
   );

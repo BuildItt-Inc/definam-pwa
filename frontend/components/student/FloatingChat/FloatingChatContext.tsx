@@ -20,6 +20,8 @@ interface FloatingChatContextValue {
   consumeSeedMessage: () => void;
   isSuppressed: boolean;
   setSuppressed: (suppressed: boolean) => void;
+  sidebarCollapsed: boolean;
+  toggleSidebar: () => void;
 }
 
 const FloatingChatContext = createContext<FloatingChatContextValue | null>(null);
@@ -43,6 +45,7 @@ export function FloatingChatProvider({ children }: { children: ReactNode }) {
   const [topicId, setTopicId] = useState<string | undefined>(undefined);
   const [pendingSeedMessage, setPendingSeedMessage] = useState<string | undefined>(undefined);
   const [isSuppressed, setIsSuppressed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const openChat = useCallback((options?: OpenChatOptions) => {
     setTopicId(options?.topicId);
@@ -58,6 +61,10 @@ export function FloatingChatProvider({ children }: { children: ReactNode }) {
     setIsSuppressed(suppressed);
   }, []);
 
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => !prev);
+  }, []);
+
   return (
     <FloatingChatContext.Provider
       value={{
@@ -69,6 +76,8 @@ export function FloatingChatProvider({ children }: { children: ReactNode }) {
         consumeSeedMessage,
         isSuppressed,
         setSuppressed,
+        sidebarCollapsed,
+        toggleSidebar,
       }}
     >
       {children}

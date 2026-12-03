@@ -179,6 +179,43 @@ export async function requestNotificationPermissionAndGetToken(): Promise<string
   }
 }
 
+/**
+ * Silently obtains or refreshes the FCM token only when Notification.permission is already 'granted'.
+ * Never triggers a permission prompt. Useful for Android/PWA sessions where permission exists
+ * but the local token was cleared or rotated.
+ */
+export async function syncNotificationTokenIfPermitted(): Promise<{
+  token: string | null;
+  changed: boolean;
+}> {
+  if (
+    typeof window === 'undefined' ||
+    !('Notification' in window) ||
+    Notification.permission !== 'granted' ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window)
+  ) {
+    return { token: null, changed: false };
+  }
+
+  try {
+    const msg = getFirebaseMessaging();
+    if (!msg) return { token: null, changed: false };
+    const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY || DEFAULT_VAPID_KEY;
+    const serviceWorkerRegistration = await resolveMessagingServiceWorker();
+    const prevToken = getStoredFcmToken();
+    const token = await getToken(msg, { vapidKey, serviceWorkerRegistration });
+    if (!token) return { token: null, changed: false };
+    if (token !== prevToken) {
+      setStoredFcmToken(token);
+      return { token, changed: true };
+    }
+    return { token, changed: false };
+  } catch {
+    return { token: null, changed: false };
+  }
+}
+
 export function onForegroundMessage(
   callback: (payload: { title?: string; body?: string; data?: Record<string, string> }) => void
 ): () => void {

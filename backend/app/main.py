@@ -24,7 +24,7 @@ if settings.sentry_dsn:
 
 import utils.transport
 import utils.session
-sentry_sdk.init(
+    sentry_sdk.init(
         dsn=settings.sentry_dsn,
         environment=settings.sentry_environment,
         traces_sample_rate=settings.sentry_traces_sample_rate,

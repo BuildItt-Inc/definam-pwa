@@ -101,7 +101,11 @@ export function PracticeQuestion({
       {/* Explanation — shown after reveal */}
       {revealed && (
         <div
-          className={`mb-6 rounded-xl px-5 py-4 text-[16px] leading-relaxed shadow-sm ${ gotItRight ? 'bg-brand/10 text-brand-dark' : 'bg-danger/10 text-danger-dark' }`}
+          className={`mb-6 rounded-xl border px-5 py-4 text-[16px] leading-relaxed shadow-sm ${
+            gotItRight
+              ? 'border-brand/25 bg-brand-tint text-ink'
+              : 'border-danger/25 bg-danger-bg text-danger'
+          }`}
         >
           <span className="font-bold">
             {gotItRight

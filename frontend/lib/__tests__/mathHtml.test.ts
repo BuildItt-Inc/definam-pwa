@@ -52,6 +52,24 @@ describe('MathContent HTML & GFM Table rendering', () => {
     expect(html).toContain('2.');
     expect(html).toContain('3.');
   });
+
+  it('strips bold asterisks around inline math in practice explanations', () => {
+    const explanation = "Differentiating $3x^2$ gives **$f'(x) = 6x$** as the final answer.";
+    const html = buildHtml(explanation, undefined, false);
+
+    expect(html).toContain('<strong><span class="math-inline');
+    expect(html).toContain("f'(x) = 6x");
+    expect(html).not.toContain('**');
+  });
+
+  it('cleans orphan markdown ** around unclosed bold phrases without removing exponents', () => {
+    const unclosed = buildHtml('Final answer: **6x', undefined, false);
+    const exponent = buildHtml('Value is a**b', undefined, false);
+
+    expect(unclosed).not.toContain('**');
+    expect(unclosed).toContain('6x');
+    expect(exponent).toContain('a**b');
+  });
 });
 
 describe('Review badge / profile topic filtering consistency', () => {
