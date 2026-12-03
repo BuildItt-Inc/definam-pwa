@@ -135,6 +135,59 @@ export function getCachedProgressData(): ProgressData | null {
   return readCache<ProgressData>('progressData');
 }
 
+export interface CachedTopicMatch {
+  id: string;
+  title: string;
+  subtitle: string;
+}
+
+/** Collects deduplicated topics from Home cache and any cached chapters/topics in storage. */
+export function getCachedTopicPool(): CachedTopicMatch[] {
+  if (typeof window === 'undefined') return [];
+  const seen = new Map<string, CachedTopicMatch>();
+
+  const home = getCachedHomeData();
+  if (home?.recent_topics) {
+    for (const rt of home.recent_topics) {
+      seen.set(rt.topic_id, {
+        id: rt.topic_id,
+        title: rt.topic_title,
+        subtitle: rt.subject,
+      });
+    }
+  }
+
+  for (const [, list] of curriculumCache.topicsByChapter.entries()) {
+    for (const t of list) {
+      if (t?.id && t?.title && !seen.has(t.id)) {
+        seen.set(t.id, { id: t.id, title: t.title, subtitle: 'Topic' });
+      }
+    }
+  }
+
+  for (const store of [window.localStorage, window.sessionStorage]) {
+    try {
+      for (let i = 0; i < store.length; i++) {
+        const key = store.key(i);
+        if (!key || !key.startsWith('recall:topics:')) continue;
+        const raw = store.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw) as Topic[];
+        if (!Array.isArray(parsed)) continue;
+        for (const t of parsed) {
+          if (t?.id && t?.title && !seen.has(t.id)) {
+            seen.set(t.id, { id: t.id, title: t.title, subtitle: 'Topic' });
+          }
+        }
+      }
+    } catch {
+      // Ignore storage parse issues
+    }
+  }
+
+  return Array.from(seen.values());
+}
+
 // ── getSubjects ────────────────────────────────────────────────────────────
 // Real: GET /api/v1/subjects
 
@@ -306,6 +359,13 @@ export async function getHomeData(): Promise<HomeData> {
   return inflightRequests.home;
 }
 
+async function broadcastRecallQueueCount(items: RecallItem[]): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const { filterTopicsByProfile, getStudentProfile } = await import('@/lib/utils/studentProfile');
+  const filteredCount = filterTopicsByProfile(items, getStudentProfile()).length;
+  window.dispatchEvent(new CustomEvent('recallQueueUpdated', { detail: filteredCount }));
+}
+
 // ── getRecallQueue ─────────────────────────────────────────────────────────
 // Real: GET /api/v1/student/recall/queue
 
@@ -352,6 +412,7 @@ export async function getRecallQueue(): Promise<RecallItem[]> {
           model_answer: item.model_answer!,
         }));
       writeCache('recallQueue', result);
+      await broadcastRecallQueueCount(result);
       return result;
     } finally {
       inflightRequests.recallQueue = null;
@@ -475,6 +536,8 @@ export async function submitTopicCompletion(
       curriculumCache.topicDetails.delete(topicId);
       curriculumCache.topicsByChapter.clear();
       removeCache(`topicDetail:${topicId}`);
+      removeCache('recallQueue');
+      void getRecallQueue().catch(() => {});
     }
     return res.ok;
   } catch {
@@ -511,11 +574,7 @@ export async function submitRecallRating(
   if (cachedQueue) {
     const nextQueue = cachedQueue.filter((item) => item.topic_id !== topicId);
     writeCache('recallQueue', nextQueue);
-    if (typeof window !== 'undefined') {
-      const { filterTopicsByProfile, getStudentProfile } = await import('@/lib/utils/studentProfile');
-      const filteredCount = filterTopicsByProfile(nextQueue, getStudentProfile()).length;
-      window.dispatchEvent(new CustomEvent('recallQueueUpdated', { detail: filteredCount }));
-    }
+    await broadcastRecallQueueCount(nextQueue);
   }
   return result;
 }

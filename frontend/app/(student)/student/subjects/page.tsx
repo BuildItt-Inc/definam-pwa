@@ -2,14 +2,12 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   ArrowLeft,
   Search,
   Check,
-  Plus,
-  RotateCcw,
   BookOpen,
-  Sparkles,
 } from 'lucide-react';
 import {
   ALL_CURRICULUM_SUBJECTS,
@@ -23,55 +21,64 @@ import {
   DEFAULT_SUBJECTS,
   type StudentProfile,
 } from '@/lib/utils/studentProfile';
+import { getSubjects, getCachedSubjects } from '@/lib/api/topics';
+import type { Subject } from '@/types/topics';
 import { toast } from '@/lib/toast';
 
-const CATEGORY_TABS: { id: 'all' | SubjectCategory; label: string }[] = [
-  { id: 'all', label: 'All Subjects' },
-  { id: 'core', label: 'Core' },
-  { id: 'science', label: 'Sciences' },
-  { id: 'arts', label: 'Arts & Humanities' },
-  { id: 'commercial', label: 'Commercial' },
+const CATEGORY_SECTIONS: { id: SubjectCategory; label: string; column: 'left' | 'right' }[] = [
+  { id: 'core', label: 'Core', column: 'left' },
+  { id: 'science', label: 'Sciences', column: 'left' },
+  { id: 'arts', label: 'Arts and humanities', column: 'right' },
+  { id: 'commercial', label: 'Commercial & vocational', column: 'right' },
 ];
 
 export default function ManageSubjectsPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
+  const [backendSubjects, setBackendSubjects] = useState<Subject[] | null>(() => getCachedSubjects());
   const [query, setQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'all' | SubjectCategory>('all');
   const [isSaving, setIsSaving] = useState(false);
 
-  // Load profile on mount
+  // Load profile and live curriculum chapter counts on mount
   useEffect(() => {
     const existing = getStudentProfile();
     if (existing) {
       setProfile(existing);
-      setSelectedSubjects(existing.selectedSubjects && existing.selectedSubjects.length > 0
-        ? existing.selectedSubjects
-        : DEFAULT_SUBJECTS);
+      setSelectedSubjects(
+        existing.selectedSubjects && existing.selectedSubjects.length > 0
+          ? existing.selectedSubjects
+          : DEFAULT_SUBJECTS,
+      );
     } else {
       setSelectedSubjects(DEFAULT_SUBJECTS);
     }
+
+    getSubjects()
+      .then(setBackendSubjects)
+      .catch(() => {});
   }, []);
 
-  // Sync to local storage & broadcast changes
+  const chapterCountByName = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!backendSubjects) return map;
+    for (const s of backendSubjects) {
+      map.set(s.name.toLowerCase().trim(), s.chapter_count);
+    }
+    return map;
+  }, [backendSubjects]);
+
   const updateSubjects = (newSubjects: string[]) => {
     setSelectedSubjects(newSubjects);
-    let base = profile;
-    if (!base) {
-      base = {
-        name: '',
-        class_level: 'SS3',
-        targets: ['WAEC', 'School exams'],
-        selectedSubjects: newSubjects,
-        completedOnboarding: true,
-      };
-    } else {
-      base = {
-        ...base,
-        selectedSubjects: newSubjects,
-      };
-    }
+    const base: StudentProfile = profile
+      ? { ...profile, selectedSubjects: newSubjects }
+      : {
+          name: '',
+          class_level: 'SS3',
+          targets: ['WAEC', 'School exams'],
+          selectedSubjects: newSubjects,
+          completedOnboarding: true,
+        };
     setProfile(base);
     saveStudentProfile(base);
   };
@@ -80,278 +87,224 @@ export default function ManageSubjectsPage() {
     const isSelected = isSubjectSelected(subject.name, selectedSubjects);
 
     if (isSelected) {
-      // Guard: do not allow removing the last remaining subject
       if (selectedSubjects.length <= 1) {
         toast.error('You need at least one subject selected to study.');
         return;
       }
-
       const updated = selectedSubjects.filter(
-        (s) => s.toLowerCase().trim() !== subject.name.toLowerCase().trim()
+        (s) => s.toLowerCase().trim() !== subject.name.toLowerCase().trim(),
       );
       updateSubjects(updated);
       toast.info(`Removed ${subject.name}`);
     } else {
       const updated = [...selectedSubjects, subject.name];
       updateSubjects(updated);
-      toast.success(`Added ${subject.name} to your curriculum`);
+      toast.success(`Added ${subject.name}`);
     }
   };
 
   const handleResetDefaults = () => {
     updateSubjects([...DEFAULT_SUBJECTS]);
-    toast.success('Reset to standard curriculum subjects');
+    toast.success('Reset to default subjects');
   };
 
   const handleSelectAll = () => {
-    const allNames = ALL_CURRICULUM_SUBJECTS.map((s) => s.name);
-    updateSubjects(allNames);
-    toast.success('All 20 subjects selected');
+    updateSubjects(ALL_CURRICULUM_SUBJECTS.map((s) => s.name));
+    toast.success(`All ${ALL_CURRICULUM_SUBJECTS.length} subjects selected`);
   };
 
-  // Filtered subjects list
-  const filteredSubjects = useMemo(() => {
+  const filteredByCategory = useMemo(() => {
     const q = query.toLowerCase().trim();
-    return ALL_CURRICULUM_SUBJECTS.filter((subject) => {
-      const matchesTab = activeTab === 'all' || subject.category === activeTab;
-      const matchesQuery =
-        !q ||
+    const matches = ALL_CURRICULUM_SUBJECTS.filter((subject) => {
+      if (!q) return true;
+      return (
         subject.name.toLowerCase().includes(q) ||
         subject.categoryLabel.toLowerCase().includes(q) ||
-        subject.badge.toLowerCase().includes(q);
-      return matchesTab && matchesQuery;
+        subject.badge.toLowerCase().includes(q)
+      );
     });
-  }, [query, activeTab]);
+
+    return CATEGORY_SECTIONS.map((sec) => ({
+      ...sec,
+      items: matches.filter((s) => s.category === sec.id),
+    })).filter((sec) => sec.items.length > 0);
+  }, [query]);
+
+  const leftSections = filteredByCategory.filter((s) => s.column === 'left');
+  const rightSections = filteredByCategory.filter((s) => s.column === 'right');
 
   const activeCount = selectedSubjects.length;
+  const totalCount = ALL_CURRICULUM_SUBJECTS.length;
 
   const handleDone = () => {
     setIsSaving(true);
-    toast.success('Subjects saved successfully');
+    toast.success('Subjects saved');
     setTimeout(() => {
-      if (window.history.length > 1) {
+      if (typeof window !== 'undefined' && window.history.length > 1) {
         router.back();
       } else {
         router.push('/student');
       }
-    }, 200);
+    }, 150);
   };
 
-  return (
-    <div className="page-with-nav min-h-screen bg-bg-0 text-ink page-enter pb-32">
-      {/* ── Top Header ── */}
-      <header className="sticky top-0 z-20 border-b border-border bg-card/95 backdrop-blur-md px-4 md:px-7 pb-3 pt-[calc(env(safe-area-inset-top)+12px)] shadow-2xs">
-        <div className="mx-auto max-w-5xl">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+  const renderSection = (section: (typeof filteredByCategory)[number]) => (
+    <div key={section.id}>
+      <p className="mb-2 text-[12px] font-semibold text-muted">{section.label}</p>
+      <div className="overflow-hidden rounded-2xl border border-border bg-card divide-y divide-border">
+        {section.items.map((subject) => {
+          const isSelected = isSubjectSelected(subject.name, selectedSubjects);
+          const chapters = chapterCountByName.get(subject.name.toLowerCase().trim());
+
+          return (
             <button
+              key={subject.id}
               type="button"
-              onClick={() => {
-                if (window.history.length > 1) router.back();
-                else router.push('/student');
-              }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-border text-ink hover:bg-bg-1 active:scale-95 transition-all"
-              aria-label="Go back"
+              onClick={() => handleToggle(subject)}
+              aria-pressed={isSelected}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-bg-0 active:bg-bg-2"
             >
-              <ArrowLeft size={18} strokeWidth={2.2} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14.5px] font-semibold text-ink leading-snug">
+                  {subject.name}
+                </p>
+                <p className="mt-0.5 text-[12px] text-muted">
+                  {typeof chapters === 'number'
+                    ? `${chapters} ${chapters === 1 ? 'chapter' : 'chapters'}`
+                    : subject.categoryLabel}
+                </p>
+              </div>
+              <span
+                className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full transition-colors ${
+                  isSelected
+                    ? 'bg-brand text-white'
+                    : 'border-2 border-border-2 bg-transparent'
+                }`}
+              >
+                {isSelected && <Check size={13} strokeWidth={3} />}
+              </span>
             </button>
-            <div>
-              <h1 className="text-[17px] font-bold text-ink leading-tight">
-                Manage Subjects
-              </h1>
-              <p className="text-xs text-muted">
-                {activeCount} {activeCount === 1 ? 'subject' : 'subjects'} active in your curriculum
-              </p>
-            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="page-with-nav min-h-screen bg-bg-0 text-ink page-enter pb-32 md:pb-12">
+      <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 pt-[calc(env(safe-area-inset-top,0px)+14px)] md:pt-7">
+        {/* Top back navigation */}
+        <div className="mb-3 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined' && window.history.length > 1) router.back();
+              else router.push('/student/settings');
+            }}
+            aria-label="Go back"
+            className="md:hidden flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-ink active:scale-95 transition-transform"
+          >
+            <ArrowLeft size={16} strokeWidth={2.2} />
+          </button>
+
+          <Link
+            href="/student/settings"
+            className="hidden md:inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink transition-colors"
+          >
+            <ArrowLeft size={14} strokeWidth={2} />
+            <span>Settings</span>
+          </Link>
+        </div>
+
+        {/* Heading + Desktop Done button */}
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-[26px] md:text-[30px] font-bold tracking-tight text-ink leading-tight">
+              Manage subjects
+            </h1>
+            <p className="mt-0.5 text-[13.5px] text-muted tabular-nums">
+              {activeCount} of {totalCount} subjects are on your dashboard.
+            </p>
           </div>
 
           <button
             type="button"
             onClick={handleDone}
             disabled={isSaving}
-            className="flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-1.5 text-xs font-bold text-on-ink shadow-2xs active:scale-95 transition-all"
+            className="hidden md:inline-flex items-center justify-center rounded-full bg-ink px-6 py-2.5 text-[13.5px] font-semibold text-on-ink hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-60"
           >
-            <Check size={14} strokeWidth={2.5} />
-            <span>Done</span>
+            Done
           </button>
         </div>
 
-        {/* ── Search Input ── */}
-        <div className="mt-3">
-          <label className="flex items-center gap-2 rounded-xl border border-border bg-bg-1 px-3 py-2 focus-within:border-ink focus-within:bg-card focus-within:ring-1 focus-within:ring-ink/10 transition-all">
-            <Search size={15} strokeWidth={2} className="text-muted flex-shrink-0" />
+        {/* Search bar */}
+        <div className="mb-6">
+          <label className="flex w-full md:max-w-md items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2.5 focus-within:border-ink/40 transition-colors">
+            <Search size={16} strokeWidth={1.8} className="text-muted flex-shrink-0" />
             <input
               type="search"
-              placeholder="Search all 20 subjects..."
+              placeholder={`Search all ${totalCount} subjects`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full bg-transparent text-[14px] text-ink placeholder:text-muted focus:outline-none"
+              className="w-full min-w-0 bg-transparent text-[14.5px] text-ink placeholder:text-faint focus:outline-none"
             />
           </label>
         </div>
 
-        {/* ── Category Filter Tabs ── */}
-        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
-          {CATEGORY_TABS.map((tab) => {
-            const isTabActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
-                  isTabActive
-                    ? 'bg-ink text-on-ink shadow-2xs'
-                    : 'bg-bg-2 text-muted hover:text-ink hover:bg-bg-3'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-        </div>
-      </header>
-
-      {/* ── Main Subject List ── */}
-      <main className="mx-auto max-w-5xl px-4 md:px-7 pt-4">
-        {/* Banner with helpful hints and shortcuts */}
-        <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 rounded-2xl border border-border bg-card p-3.5 shadow-2xs">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand/10 text-brand">
-              <Sparkles size={16} strokeWidth={2.2} />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-ink">Customize your study plan</p>
-              <p className="text-[11px] text-muted">
-                Tap any subject to add or remove it from your dashboard & practice queue.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 self-end sm:self-auto">
+        {/* Grouped Subject Sections */}
+        {filteredByCategory.length === 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card py-14 text-center px-6">
+            <BookOpen size={30} className="text-faint mb-2.5" strokeWidth={1.5} />
+            <p className="text-[15px] font-semibold text-ink">No subjects match &quot;{query}&quot;</p>
             <button
               type="button"
-              onClick={handleResetDefaults}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-bg-1 px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-ink active:scale-95 transition-all"
+              onClick={() => setQuery('')}
+              className="mt-3 text-[13px] font-semibold text-brand hover:underline"
             >
-              <RotateCcw size={11} strokeWidth={2} />
-              Reset defaults
-            </button>
-            <button
-              type="button"
-              onClick={handleSelectAll}
-              className="rounded-lg bg-bg-2 px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-bg-3 active:scale-95 transition-all"
-            >
-              Select all
-            </button>
-          </div>
-        </div>
-
-        {/* Subjects Grid */}
-        {filteredSubjects.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-16 text-center">
-            <BookOpen size={32} className="text-muted/60 mb-2" strokeWidth={1.5} />
-            <p className="text-sm font-bold text-ink">No subjects match &quot;{query}&quot;</p>
-            <p className="text-xs text-muted mt-1">Try searching for a different subject or clearing your search.</p>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setActiveTab('all');
-              }}
-              className="mt-3 text-xs font-bold text-brand underline underline-offset-4"
-            >
-              Clear filters
+              Clear search
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {filteredSubjects.map((subject) => {
-              const Icon = subject.icon;
-              const isSelected = isSubjectSelected(subject.name, selectedSubjects);
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start">
+            <div className="space-y-6">
+              {leftSections.map(renderSection)}
+            </div>
 
-              return (
-                <div
-                  key={subject.id}
-                  onClick={() => handleToggle(subject)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleToggle(subject);
-                    }
-                  }}
-                  className={`group relative flex items-center justify-between gap-3 rounded-2xl border p-3.5 cursor-pointer transition-all active:scale-[0.99] ${
-                    isSelected
-                      ? 'border-ink/20 bg-card shadow-2xs hover:border-ink/40'
-                      : 'border-border bg-card/60 opacity-80 hover:opacity-100 hover:border-border-2 hover:bg-card'
-                  }`}
+            <div className="space-y-6">
+              {rightSections.map(renderSection)}
+
+              {/* Quick selection actions */}
+              <div className="flex items-center justify-center lg:justify-start gap-6 pt-1">
+                <button
+                  type="button"
+                  onClick={handleSelectAll}
+                  className="text-[13.5px] font-semibold text-brand hover:underline"
                 >
-                  {/* Left: Clean scaled unboxed icon + Info */}
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="flex w-9 flex-shrink-0 items-center justify-center text-ink-2 transition-transform group-hover:scale-105">
-                      <Icon size={24} strokeWidth={1.65} />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-bold text-ink leading-tight">
-                          {subject.name}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
-                        <span className="font-medium">{subject.categoryLabel}</span>
-                        <span>·</span>
-                        <span className="font-mono text-[11px] font-semibold uppercase text-faint">
-                          {subject.badge}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right: Toggle Button */}
-                  <div className="flex-shrink-0">
-                    {isSelected ? (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-brand-tint px-3 py-1.5 text-xs font-bold text-brand transition-colors">
-                        <Check size={13} strokeWidth={3} />
-                        <span>Added</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-bg-1 px-3 py-1.5 text-xs font-semibold text-muted group-hover:border-ink/30 group-hover:text-ink transition-colors">
-                        <Plus size={13} strokeWidth={2.2} />
-                        <span>Add</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                  Select all
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetDefaults}
+                  className="text-[13.5px] font-medium text-muted hover:text-ink transition-colors"
+                >
+                  Reset to defaults
+                </button>
+              </div>
+            </div>
           </div>
         )}
-      </main>
+      </div>
 
-      {/* ── Fixed Floating Bottom Bar ── */}
-      <div className="fixed bottom-[calc(62px+env(safe-area-inset-bottom,0px))] left-0 right-0 z-30 px-4 pointer-events-none">
-        <div className="mx-auto max-w-lg pointer-events-auto flex items-center justify-between rounded-xl border border-border bg-card/95 backdrop-blur-md p-3 shadow-lg">
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-ink truncate">
-              {activeCount} of {ALL_CURRICULUM_SUBJECTS.length} subjects active
-            </p>
-            <p className="text-[11px] text-muted truncate">
-              {activeCount >= 4 ? 'Great study balance!' : 'Select your primary exam subjects'}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleDone}
-            className="flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-xs font-bold text-on-ink shadow-xs active:scale-95 transition-transform"
-          >
-            <span>Save & Done</span>
-            <Check size={14} strokeWidth={2.5} />
-          </button>
-        </div>
+      {/* Mobile Sticky Pill Done Bar */}
+      <div className="md:hidden fixed bottom-[calc(58px+env(safe-area-inset-bottom,0px))] inset-x-0 z-30 bg-bg-0/95 backdrop-blur-sm border-t border-border/60 px-4 py-3">
+        <button
+          type="button"
+          onClick={handleDone}
+          disabled={isSaving}
+          className="w-full min-h-[48px] rounded-full bg-ink text-on-ink text-[15px] font-semibold active:scale-[0.99] transition-all disabled:opacity-60"
+        >
+          Done
+        </button>
       </div>
     </div>
   );

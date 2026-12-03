@@ -1,12 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Flame, Download, Plus, ChevronRight } from 'lucide-react';
+import { Flame, Download, Plus, ChevronRight, Search, X, BookOpen } from 'lucide-react';
 import { handleAuthError } from '@/lib/api/auth';
-import { getHomeData, getSubjects, getCachedHomeData, getCachedSubjects } from '@/lib/api/topics';
-import type { HomeData, RecentTopic, Subject } from '@/types/topics';
+import {
+  getHomeData,
+  getSubjects,
+  getRecallQueue,
+  getCachedHomeData,
+  getCachedSubjects,
+  getCachedRecallQueue,
+  getCachedTopicPool,
+} from '@/lib/api/topics';
+import type { HomeData, RecallItem, RecentTopic, Subject } from '@/types/topics';
 import { RecallCard } from '@/components/student/RecallCard';
 import { CompletionRing } from '@/components/student/CompletionRing';
 import { useCelebration } from '@/components/ui/celebration/CelebrationContext';
@@ -169,9 +177,11 @@ function YourSubjectsCard({ subjects }: { subjects: Subject[] }) {
 export default function StudentHomePage() {
   const [data, setData] = useState<HomeData | null>(() => getCachedHomeData());
   const [subjects, setSubjects] = useState<Subject[] | null>(() => getCachedSubjects());
+  const [recallQueue, setRecallQueue] = useState<RecallItem[] | null>(() => getCachedRecallQueue());
   const [profile, setProfile] = useState<StudentProfile | null>(() => getStudentProfile());
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [greeting, setGreeting] = useState('Good morning');
+  const [searchQuery, setSearchQuery] = useState('');
   const router = useRouter();
   const { celebrate } = useCelebration();
   const { ref: glowRef, onMouseMove: onGlowMouseMove } = useSpotlight<HTMLDivElement>();
@@ -199,10 +209,6 @@ export default function StudentHomePage() {
     getHomeData()
       .then((homeData) => {
         setData(homeData);
-        if (typeof window !== 'undefined' && homeData.recall_queue) {
-          const filteredCount = filterTopicsByProfile(homeData.recall_queue, getStudentProfile()).length;
-          window.dispatchEvent(new CustomEvent('recallQueueUpdated', { detail: filteredCount }));
-        }
         if (sessionStorage.getItem('celebrate_login') === '1') {
           sessionStorage.removeItem('celebrate_login');
           celebrate({ type: 'login', name: homeData.student_name });
@@ -213,10 +219,26 @@ export default function StudentHomePage() {
           setFetchError(err instanceof Error ? err.message : 'Failed to load');
         }
       });
+    getRecallQueue()
+      .then(setRecallQueue)
+      .catch(() => {});
     getSubjects()
       .then(setSubjects)
       .catch(() => setSubjects([]));
   }, [router, celebrate]);
+
+  const needle = searchQuery.trim().toLowerCase();
+  const dashboardSearchResults = useMemo(() => {
+    if (!needle) return { subjects: [] as Subject[], topics: [] as ReturnType<typeof getCachedTopicPool> };
+    const subjectList = subjects ?? [];
+    const matchedSubjects = subjectList
+      .filter((s) => s.name.toLowerCase().includes(needle))
+      .slice(0, 4);
+    const matchedTopics = getCachedTopicPool()
+      .filter((t) => t.title.toLowerCase().includes(needle) || t.subtitle.toLowerCase().includes(needle))
+      .slice(0, 6);
+    return { subjects: matchedSubjects, topics: matchedTopics };
+  }, [needle, subjects]);
 
   if (fetchError && !data) {
     return (
@@ -239,9 +261,10 @@ export default function StudentHomePage() {
   const { student_name, school_name, streak_days, completion_percent, recall_queue, recent_topics } = data;
   const displayName = profile?.name || student_name;
 
-  // Filter subjects and topics to the student's selected curriculum
+  // Filter subjects, topics, and due reviews to the student's selected curriculum
   const displaySubjects = subjects ? filterSubjectsByProfile(subjects, profile) : null;
   const displayTopics = filterTopicsByProfile(recent_topics, profile);
+  const displayRecallQueue = filterTopicsByProfile(recallQueue ?? recall_queue ?? [], profile);
   const hasStarted = displayTopics.some((t) => (t.mastery_percent ?? 0) > 0);
 
   return (
@@ -300,13 +323,103 @@ export default function StudentHomePage() {
         <YourSubjectsCard subjects={displaySubjects} />
       )}
 
+      {/* ── Quick topic & subject search (Bug Row 10) ── */}
+      <section className="mt-4 px-4 md:px-0">
+        <div className="relative">
+          <Search
+            size={16}
+            strokeWidth={2}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search a topic or subject..."
+            aria-label="Search topics and subjects"
+            className="w-full rounded-2xl border border-border bg-card py-2.5 pl-10 pr-9 text-[14px] text-ink placeholder:text-faint shadow-2xs focus:border-ink/35 focus:outline-none focus:ring-2 focus:ring-ink/5 transition-all"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-muted hover:bg-bg-2 hover:text-ink"
+            >
+              <X size={14} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
+
+        {needle && (
+          <div className="mt-2 overflow-hidden rounded-2xl border border-border bg-card shadow-sm divide-y divide-border">
+            {dashboardSearchResults.topics.map((topic) => (
+              <Link
+                key={`topic-${topic.id}`}
+                href={`/student/learn/${topic.id}`}
+                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-bg-0 transition-colors"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <BookOpen size={15} strokeWidth={1.8} className="text-brand flex-shrink-0" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13.5px] font-semibold text-ink">
+                      {topic.title}
+                    </span>
+                    <span className="block text-[11.5px] text-muted">{topic.subtitle}</span>
+                  </span>
+                </span>
+                <ChevronRight size={15} className="text-faint flex-shrink-0" />
+              </Link>
+            ))}
+
+            {dashboardSearchResults.subjects.map((subj) => {
+              const Icon = subjectIcon(subj.name);
+              return (
+                <Link
+                  key={`subj-${subj.name}`}
+                  href={`/student/learn/${encodeURIComponent(subj.name)}?view=chapters&name=${encodeURIComponent(subj.name)}`}
+                  className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-bg-0 transition-colors"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Icon size={16} strokeWidth={1.75} className="text-ink-2 flex-shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13.5px] font-semibold text-ink">
+                        {subj.name}
+                      </span>
+                      <span className="block text-[11.5px] text-muted">
+                        Subject · {subj.topic_count != null ? `${subj.topic_count} topics` : `${subj.chapter_count ?? 0} chapters`}
+                      </span>
+                    </span>
+                  </span>
+                  <ChevronRight size={15} className="text-faint flex-shrink-0" />
+                </Link>
+              );
+            })}
+
+            {dashboardSearchResults.topics.length === 0 && dashboardSearchResults.subjects.length === 0 && (
+              <p className="px-4 py-3 text-[13px] text-muted">
+                No cached matches yet for &ldquo;{searchQuery.trim()}&rdquo;. Open a subject once or browse all below.
+              </p>
+            )}
+
+            <Link
+              href={`/student/learn?q=${encodeURIComponent(searchQuery.trim())}`}
+              className="flex items-center justify-between px-4 py-2.5 text-[12.5px] font-semibold text-brand hover:bg-bg-0 transition-colors"
+            >
+              <span>Browse &ldquo;{searchQuery.trim()}&rdquo; in Subjects</span>
+              <ChevronRight size={14} strokeWidth={2.2} />
+            </Link>
+          </div>
+        )}
+      </section>
+
       {/* ── 2. Main content grid (single column on mobile, 2 columns on desktop) ── */}
       <main className="flex-1 px-4 md:px-0 pb-nav md:pb-0 md:mt-4 md:grid md:grid-cols-[1.25fr_1fr] md:gap-4 md:items-start">
 
         {/* Mobile-only Recall card */}
         <div className="mt-4 mb-4 md:hidden">
           <RecallCard
-            queue={recall_queue}
+            queue={displayRecallQueue}
             onStart={() => router.push('/student/review')}
           />
         </div>
@@ -414,7 +527,7 @@ export default function StudentHomePage() {
         {/* ── Right column: Recall status + 2-up stats (desktop only) ── */}
         <aside className="hidden md:flex flex-col gap-3">
           <RecallCard
-            queue={recall_queue}
+            queue={displayRecallQueue}
             onStart={() => router.push('/student/review')}
           />
 

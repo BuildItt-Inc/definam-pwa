@@ -50,6 +50,7 @@ import {
 } from '@/lib/utils/studentProfile';
 import {
   requestNotificationPermissionAndGetToken,
+  syncNotificationTokenIfPermitted,
   getStoredFcmToken,
   clearStoredFcmToken,
   showLocalNotification,
@@ -144,10 +145,24 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      setNotifEnabled(Notification.permission === 'granted' && !!getStoredFcmToken());
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') {
+      setNotifEnabled(false);
+      return;
     }
-  }, []);
+
+    const stored = getStoredFcmToken();
+    setNotifEnabled(!!stored);
+
+    // If browser permission is granted on this device but token isn't stored/synced yet, sync quietly.
+    if (!stored) {
+      void syncNotificationTokenIfPermitted().then(({ token }) => {
+        if (!token) return;
+        setNotifEnabled(true);
+        void registerNotificationToken(token, isIOS ? 'ios_web' : 'web').catch(() => {});
+      });
+    }
+  }, [isIOS]);
 
   useEffect(() => {
     const handleProfileUpdate = () => {
@@ -227,20 +242,30 @@ export default function SettingsPage() {
 
       if (token) {
         try {
-          await sendTestNotification();
-          sentViaCloud = true;
-          toast.success('Test notification sent to your device!');
+          const res = await sendTestNotification();
+          sentViaCloud = Boolean(res.result?.success_count && res.result.success_count > 0);
+          if (sentViaCloud) {
+            toast.success('Test notification sent to your device!');
+          }
         } catch {
           sentViaCloud = false;
         }
       }
 
       if (!sentViaCloud) {
-        await showLocalNotification('Recall Test Notification', {
+        const shown = await showLocalNotification('Recall Test Notification', {
           body: 'Push notifications are working on this device.',
           tag: 'recall-test-alert',
         });
-        toast.success('Test notification delivered locally!');
+        if (shown) {
+          toast.success(
+            token
+              ? 'Local notification shown. If cloud reminders do not arrive, toggle Study reminders off and on.'
+              : 'Test notification delivered locally!',
+          );
+        } else {
+          toast.error('Notifications are blocked or unavailable on this device. Check browser site settings.');
+        }
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Failed to send test notification');

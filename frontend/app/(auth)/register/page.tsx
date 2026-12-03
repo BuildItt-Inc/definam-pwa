@@ -3,9 +3,10 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { ChevronLeft, Check, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
+import { Check, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 import { registerUser, ApiError } from '@/lib/api/auth';
 import { AnalyticsEvents } from '@/lib/analytics';
+import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 
 function RegisterForm() {
   const router = useRouter();
@@ -43,8 +44,8 @@ function RegisterForm() {
 
 // Real-time TikTok-style username analysis
   const trimmedUsername = username.trim();
-  const hasSpaces = /\s/.test(username);
-  const invalidCharacters = Array.from(new Set(username.match(/[^a-zA-Z0-9_]/g) || []));
+  const hasSpaces = /\s/.test(trimmedUsername);
+  const invalidCharacters = Array.from(new Set(trimmedUsername.match(/[^a-zA-Z0-9_]/g) || []));
   const hasInvalidChars = invalidCharacters.length > 0;
   const isTooShort = trimmedUsername.length > 0 && trimmedUsername.length < 3;
   const isTooLong = trimmedUsername.length > 20;
@@ -179,78 +180,66 @@ function RegisterForm() {
   }
 
   return (
-    <div className="min-h-screen bg-bg-0 flex flex-col justify-center px-4 py-8 sm:py-12">
-      <div className="w-full max-w-[390px] mx-auto">
-        {/* Back navigation button */}
-        <button
-          type="button"
-          onClick={() => {
-            if (window.history.length > 1) {
-              router.back();
-            } else {
-              router.push('/');
-            }
-          }}
-          aria-label="Go back"
-          className="text-ink -ml-1 mb-3 p-1.5 min-h-[44px] min-w-[44px] text-ink/80 hover:text-ink active:scale-95 transition-all inline-flex items-center"
+    <AuthSplitShell showMobileLogo={false}>
+      {/* Page header */}
+      <h1 className="text-[28px] sm:text-[32px] font-bold text-ink tracking-tight mb-1.5 leading-tight">
+        Create your account
+      </h1>
+      <p className="text-[14.5px] text-muted mb-6 leading-relaxed">
+        Use the access code from your email, receipt or school.
+      </p>
+
+      {/* Server error banner */}
+      {bannerError && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-danger/25 bg-danger-bg px-4 py-3 text-[13.5px] text-danger font-medium"
         >
-          <ChevronLeft size={24} strokeWidth={2} />
-        </button>
+          {bannerError}
+        </div>
+      )}
 
-        {/* Page header */}
-        <h1 className="text-[28px] sm:text-[30px] font-bold text-ink tracking-tight mb-1.5 leading-tight">
-          Create your account
-        </h1>
-        <p className="text-[14.5px] text-muted mb-6 leading-relaxed">
-          Enter the access code from your email, receipt or school.
-        </p>
-
-        {/* Server error banner */}
-        {bannerError && (
-          <div
-            role="alert"
-            className="mb-4 rounded-xl border border-danger/25 bg-danger-bg px-4 py-3 text-[13.5px] text-danger font-medium"
-          >
-            {bannerError}
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {/* Access code */}
+        <div>
+          <label htmlFor="access_code" className="block text-[13.5px] font-semibold text-ink mb-1.5">
+            Access code
+          </label>
+          <div className="relative">
+            <input
+              id="access_code"
+              type="text"
+              autoCapitalize="characters"
+              spellCheck={false}
+              value={accessCode}
+              onChange={(e) => {
+                setAccessCode(e.target.value.toUpperCase());
+                if (codeServerError) setCodeServerError(null);
+                if (bannerError) setBannerError(null);
+              }}
+              onBlur={() => {
+                if (normalizedCode.length > 0) setCodeTouched(true);
+              }}
+              placeholder="e.g. IND-7K2M-Q9"
+              className={`w-full rounded-xl border ${
+                codeServerError || looksLikeOrgCode || showCodeFormatError
+                  ? 'border-danger border-2'
+                  : isAccessCodeFormatValid
+                  ? 'border-ink focus:border-ink'
+                  : 'border-border-2 focus:border-ink focus:ring-1 focus:ring-ink/10'
+              } bg-card px-4 py-3 pr-11 text-[16px] sm:text-[15px] font-mono font-bold tracking-wider text-ink placeholder:text-faint placeholder:font-sans placeholder:font-normal placeholder:tracking-normal focus:outline-none transition-all touch-manipulation`}
+            />
+            {isAccessCodeValid && (
+              <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                <Check size={18} className="text-brand stroke-[2.5]" />
+              </div>
+            )}
+            {(codeServerError || looksLikeOrgCode || showCodeFormatError) && (
+              <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                <AlertCircle size={18} className="text-danger stroke-[2.2]" />
+              </div>
+            )}
           </div>
-        )}
-
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {/* Access code */}
-          <div>
-            <label htmlFor="access_code" className="block text-[14px] font-bold text-ink mb-1.5">
-              Access code
-            </label>
-            <div className="relative">
-              <input
-                id="access_code"
-                type="text"
-                autoCapitalize="characters"
-                spellCheck={false}
-                value={accessCode}
-                onChange={(e) => {
-                  setAccessCode(e.target.value.toUpperCase());
-                  if (codeServerError) setCodeServerError(null);
-                  if (bannerError) setBannerError(null);
-                }}
-                onBlur={() => {
-                  if (normalizedCode.length > 0) setCodeTouched(true);
-                }}
-                placeholder="e.g. IND-7K2M-Q9"
-                className={`w-full rounded-lg border ${
-                  codeServerError || looksLikeOrgCode || showCodeFormatError
-                    ? 'border-danger border-2 ring-1 ring-[#B42318]/15 focus:border-danger'
-                    : isAccessCodeFormatValid
-                    ? 'border-ink focus:border-ink'
-                    : 'border-border-2 focus:border-ink focus:ring-2 focus:ring-[#14201B]/10'
-                } bg-card px-4 py-3 pr-11 text-[16px] sm:text-[15px] font-mono font-bold tracking-wider text-ink placeholder:text-faint placeholder:font-sans placeholder:font-normal placeholder:tracking-normal focus:outline-none transition-all touch-manipulation`}
-              />
-              {(codeServerError || looksLikeOrgCode || showCodeFormatError) && (
-                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                  <AlertCircle size={18} className="text-danger stroke-[2.2]" />
-                </div>
-              )}
-            </div>
             {codeServerError ? (
               <p className="mt-1.5 flex items-start gap-1.5 text-[12.5px] font-medium text-danger leading-snug">
                 <AlertCircle size={14} className="mt-0.5 shrink-0 text-danger" />
@@ -304,6 +293,7 @@ function RegisterForm() {
                 spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value.toLowerCase())}
+                onBlur={() => setUsername((prev) => prev.trim())}
                 placeholder="e.g. chisom123"
                 className={`w-full rounded-lg border ${
                   usernameStatus === 'valid'
@@ -397,12 +387,12 @@ function RegisterForm() {
             </div>
           </div>
 
-          {/* Submit CTA — Ink primary when ready, muted neutral when incomplete */}
+          {/* Submit CTA — Pill primary */}
           {isFormComplete ? (
             <button
               type="submit"
               disabled={isSubmitting}
-              className="btn-primary w-full mt-6 min-h-[48px] text-[15.5px]"
+              className="w-full mt-6 min-h-[50px] rounded-full bg-ink text-on-ink font-semibold text-[15px] flex items-center justify-center hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-60"
             >
               {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : 'Create account'}
             </button>
@@ -410,37 +400,32 @@ function RegisterForm() {
             <button
               type="button"
               disabled
-              className="w-full mt-6 min-h-[48px] rounded-lg bg-bg-2 py-3 text-[15.5px] font-semibold text-faint cursor-not-allowed flex items-center justify-center transition-colors"
+              className="w-full mt-6 min-h-[50px] rounded-full bg-bg-2 py-3 text-[15px] font-semibold text-faint cursor-not-allowed flex items-center justify-center transition-colors"
             >
               Create account
             </button>
           )}
-
-          <p className="text-[12.5px] text-muted text-center mt-2.5">
-            Fill in all fields above to continue.
-          </p>
         </form>
 
         {/* Footer links */}
-        <div className="mt-8 text-center space-y-3">
-          <p className="text-[14px] text-muted">
+        <div className="mt-7 text-center space-y-2.5">
+          <p className="text-[13.5px] text-muted">
             Already have an account?{' '}
-            <Link href="/login" className="font-bold text-brand hover:underline">
+            <Link href="/login" className="font-semibold text-brand underline underline-offset-2">
               Sign in
             </Link>
           </p>
-          <p className="text-[14px] text-muted">
+          <p className="text-[13.5px] text-muted">
             No code yet?{' '}
             <Link
               href="/pay/individual"
-              className="font-bold text-brand hover:underline underline-offset-4"
+              className="font-semibold text-brand hover:underline underline-offset-4"
             >
               Get access
             </Link>
           </p>
         </div>
-      </div>
-    </div>
+    </AuthSplitShell>
   );
 }
 

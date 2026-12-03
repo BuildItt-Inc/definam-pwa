@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, Sparkles, X } from 'lucide-react';
 import { MathContent } from '@/components/student/MathContent';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { useSmoothedText } from '@/hooks/useSmoothedStream';
 import type { ChatMessage } from '@/lib/api/chat';
+import type { QuizOutcome } from '@/hooks/useTopicChat';
 
 const LONG_USER_CHAR_LIMIT = 280;
 const LONG_USER_LINE_LIMIT = 6;
@@ -137,115 +138,359 @@ function parseQuizBlock(text: string): ParsedContent {
 
 function QuizCard({
   quiz,
+  questionNumber,
   disabled,
   onSelectOption,
   onScored,
 }: {
   quiz: QuizBlock;
+  questionNumber?: number;
   disabled?: boolean;
   onSelectOption?: (replyText: string) => void;
-  onScored?: (correct: boolean) => void;
+  onScored?: (correct: boolean, question?: string) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
-  const answered = selected !== null;
-  const hasAnswerKey = Boolean(quiz.answerLabel);
+  const [confirmed, setConfirmed] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
-  const handleSelect = (opt: QuizOption) => {
-    if (answered || disabled) return;
+  const hasAnswerKey = Boolean(quiz.answerLabel);
+  const isCorrectAnswer = confirmed && hasAnswerKey && selected === quiz.answerLabel;
+
+  // Collapse previously graded quiz cards cleanly once a later turn arrives
+  useEffect(() => {
+    if (disabled && confirmed && hasAnswerKey) {
+      setCollapsed(true);
+    }
+  }, [disabled, confirmed, hasAnswerKey]);
+
+  const handleChoose = (opt: QuizOption) => {
+    if (confirmed || disabled) return;
     setSelected(opt.label);
+  };
+
+  const handleCheckAnswer = () => {
+    if (!selected || confirmed || disabled) return;
+    const chosen = quiz.options.find((o) => o.label === selected);
+    if (!chosen) return;
+
+    setConfirmed(true);
 
     if (hasAnswerKey && quiz.answerLabel) {
-      onScored?.(opt.label === quiz.answerLabel);
-    }
-
-    if (onSelectOption) {
-      onSelectOption(`My answer is ${opt.label}: ${opt.text}`);
+      onScored?.(chosen.label === quiz.answerLabel, quiz.question);
+    } else if (onSelectOption) {
+      // No inline answer key: send choice to Zikora immediately for grading
+      onSelectOption(`My answer is ${chosen.label}: ${chosen.text}`);
     }
   };
 
-  return (
-    <div className="my-2 rounded-2xl border border-border bg-bg-0/70 overflow-hidden">
-      {quiz.question && (
-        <div className="px-4 pt-3.5 pb-3 border-b border-border bg-brand-tint/35">
-          <p className="text-[10.5px] font-bold text-brand uppercase tracking-widest mb-1">
-            Interactive check
-          </p>
-          <p className="text-[14.5px] font-semibold text-ink leading-snug">{quiz.question}</p>
+  const handleNextQuestion = () => {
+    if (!selected || !onSelectOption) return;
+    const chosen = quiz.options.find((o) => o.label === selected);
+    if (!chosen) return;
+    onSelectOption(
+      `My answer is ${chosen.label}: ${chosen.text}. Give me the next multiple-choice question (A, B, C, D) in [QUIZ] format.`,
+    );
+  };
+
+  const handleExplainWithZikora = () => {
+    if (!onSelectOption || !quiz.answerLabel) return;
+    const correctOpt = quiz.options.find((o) => o.label === quiz.answerLabel);
+    onSelectOption(
+      `Explain simply why ${quiz.answerLabel}${correctOpt ? ` (${correctOpt.text})` : ''} is the right answer to: "${quiz.question}"`,
+    );
+  };
+
+  if (collapsed && confirmed && hasAnswerKey) {
+    return (
+      <button
+        type="button"
+        onClick={() => setCollapsed(false)}
+        className="my-1.5 flex w-full items-center justify-between gap-3 rounded-2xl border border-border bg-bg-2/70 px-3.5 py-2.5 text-left hover:bg-bg-2 transition-colors"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-white ${
+              isCorrectAnswer ? 'bg-brand' : 'bg-danger'
+            }`}
+          >
+            {isCorrectAnswer ? <Check size={11} strokeWidth={3} /> : <X size={11} strokeWidth={3} />}
+          </span>
+          <span className="truncate text-[13px] font-medium text-ink">
+            {questionNumber ? `Q${questionNumber} · ` : ''}
+            {quiz.question || 'Quiz question'}
+          </span>
         </div>
+        <span
+          className={`flex-shrink-0 text-[12px] font-semibold ${
+            isCorrectAnswer ? 'text-brand' : 'text-danger'
+          }`}
+        >
+          {isCorrectAnswer ? 'Correct' : 'Missed'}
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="my-2 rounded-3xl border border-border bg-bg-2/55 p-4 space-y-3.5">
+      {/* Header row */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12.5px] font-semibold text-ink">
+          {questionNumber ? `Question ${questionNumber}` : 'Quiz check'}
+        </span>
+        <span className="text-[12px] font-medium text-muted">Multiple choice</span>
+      </div>
+
+      {/* Question text */}
+      {quiz.question && (
+        <p className="text-[15.5px] font-bold text-ink leading-snug">{quiz.question}</p>
       )}
 
-      <div className="p-3 flex flex-col gap-2">
+      {/* Options */}
+      <div className="flex flex-col gap-2">
         {quiz.options.map((opt) => {
           const isSelected = selected === opt.label;
           const isCorrect = hasAnswerKey && opt.label === quiz.answerLabel;
 
-          let optClass =
-            'flex items-center gap-3 w-full rounded-xl border px-3.5 py-2.5 text-left text-[13.5px] font-medium transition-all';
+          let cardClass =
+            'flex items-center justify-between gap-3 w-full rounded-2xl border px-3.5 py-3 text-left text-[14px] font-medium transition-all';
 
-          if (!answered) {
-            optClass += disabled
-              ? ' border-border bg-card text-muted cursor-not-allowed opacity-70'
-              : ' border-border bg-card text-ink hover:bg-bg-2 hover:border-ink/25 active:scale-[0.985] cursor-pointer';
+          if (!confirmed) {
+            if (isSelected) {
+              cardClass += ' border-2 border-ink bg-card text-ink';
+            } else if (disabled) {
+              cardClass += ' border-border bg-card text-muted cursor-not-allowed opacity-70';
+            } else {
+              cardClass += ' border-border bg-card text-ink hover:border-border-2 active:scale-[0.99] cursor-pointer';
+            }
           } else if (hasAnswerKey) {
             if (isCorrect) {
-              optClass += ' border-brand bg-brand-tint text-brand cursor-default';
+              cardClass += ' border-2 border-brand bg-brand-tint/70 text-ink cursor-default';
             } else if (isSelected) {
-              optClass += ' border-danger/40 bg-danger-bg text-danger cursor-default';
+              cardClass += ' border-2 border-danger bg-danger-bg text-ink cursor-default';
             } else {
-              optClass += ' border-border bg-card text-muted cursor-default opacity-50';
+              cardClass += ' border-border bg-card text-muted cursor-default opacity-65';
             }
           } else if (isSelected) {
-            optClass += ' border-brand bg-brand-tint text-brand cursor-default';
+            cardClass += ' border-2 border-brand bg-brand-tint text-ink cursor-default';
           } else {
-            optClass += ' border-border bg-card text-muted cursor-default opacity-60';
+            cardClass += ' border-border bg-card text-muted cursor-default opacity-65';
           }
 
           return (
             <button
               key={opt.label}
               type="button"
-              onClick={() => handleSelect(opt)}
-              disabled={answered || disabled}
-              className={optClass}
+              onClick={() => handleChoose(opt)}
+              disabled={confirmed || disabled}
+              className={cardClass}
             >
-              <span
-                className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                  answered && hasAnswerKey && isCorrect
-                    ? 'bg-brand text-white'
-                    : answered && hasAnswerKey && isSelected && !isCorrect
-                    ? 'bg-danger text-white'
-                    : answered && isSelected
-                    ? 'bg-brand text-white'
-                    : 'bg-bg-2 text-muted'
-                }`}
-              >
-                {answered && hasAnswerKey && isCorrect ? (
-                  <Check size={12} strokeWidth={3} />
-                ) : answered && hasAnswerKey && isSelected && !isCorrect ? (
-                  <X size={12} strokeWidth={3} />
-                ) : (
-                  opt.label
-                )}
-              </span>
-              <span className="flex-1 leading-snug">{opt.text}</span>
+              <div className="flex min-w-0 items-center gap-3">
+                <span
+                  className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-[12px] font-bold transition-colors ${
+                    confirmed && hasAnswerKey && isCorrect
+                      ? 'bg-brand text-white'
+                      : confirmed && hasAnswerKey && isSelected && !isCorrect
+                      ? 'bg-danger text-white'
+                      : !confirmed && isSelected
+                      ? 'bg-ink text-on-ink'
+                      : confirmed && isSelected
+                      ? 'bg-brand text-white'
+                      : 'bg-bg-2 text-muted'
+                  }`}
+                >
+                  {confirmed && hasAnswerKey && isCorrect ? (
+                    <Check size={13} strokeWidth={3} />
+                  ) : confirmed && hasAnswerKey && isSelected && !isCorrect ? (
+                    <X size={13} strokeWidth={3} />
+                  ) : (
+                    opt.label
+                  )}
+                </span>
+                <span className="leading-snug">{opt.text}</span>
+              </div>
+
+              {confirmed && hasAnswerKey && isCorrect && (
+                <span className="flex-shrink-0 text-[12px] font-semibold text-brand">Correct</span>
+              )}
+              {confirmed && hasAnswerKey && isSelected && !isCorrect && (
+                <span className="flex-shrink-0 text-[12px] font-semibold text-danger">Your answer</span>
+              )}
             </button>
           );
         })}
       </div>
 
-      {answered && hasAnswerKey && (
-        <div
-          className={`mx-3 mb-3 rounded-xl px-3.5 py-2 text-[12.5px] font-semibold ${
-            selected === quiz.answerLabel
-              ? 'bg-brand-tint text-brand'
-              : 'bg-danger-bg text-danger'
-          }`}
+      {/* Pre-submit Check answer pill */}
+      {!confirmed && (
+        <button
+          type="button"
+          onClick={handleCheckAnswer}
+          disabled={!selected || disabled}
+          className="w-full min-h-[46px] rounded-full bg-ink text-on-ink text-[14.5px] font-semibold hover:opacity-90 active:scale-[0.99] transition-all disabled:bg-bg-3 disabled:text-faint disabled:cursor-not-allowed"
         >
-          {selected === quiz.answerLabel
-            ? 'Correct! Well done.'
-            : `Not quite — answer is ${quiz.answerLabel}: ${
-                quiz.options.find((o) => o.label === quiz.answerLabel)?.text ?? ''
-              }`}
+          Check answer
+        </button>
+      )}
+
+      {/* Instant graded feedback card + Explain / Next actions */}
+      {confirmed && hasAnswerKey && (
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-border bg-card px-4 py-3.5 space-y-2">
+            <div className="flex items-center gap-1.5">
+              {isCorrectAnswer ? (
+                <>
+                  <Check size={14} strokeWidth={2.8} className="text-brand" />
+                  <span className="text-[13px] font-bold text-brand">Correct</span>
+                </>
+              ) : (
+                <>
+                  <AlertCircle size={14} strokeWidth={2.5} className="text-danger" />
+                  <span className="text-[13px] font-bold text-danger">Not quite</span>
+                </>
+              )}
+            </div>
+
+            {!isCorrectAnswer && (
+              <p className="text-[13px] text-ink leading-relaxed">
+                The correct answer is{' '}
+                <span className="font-semibold">
+                  {quiz.answerLabel}:{' '}
+                  {quiz.options.find((o) => o.label === quiz.answerLabel)?.text ?? ''}
+                </span>
+                .
+              </p>
+            )}
+
+            {onSelectOption && !disabled && (
+              <button
+                type="button"
+                onClick={handleExplainWithZikora}
+                className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-brand hover:underline pt-0.5"
+              >
+                <Sparkles size={13} strokeWidth={2.2} />
+                <span>Explain this with Zikora</span>
+              </button>
+            )}
+          </div>
+
+          {onSelectOption && !disabled && (
+            <button
+              type="button"
+              onClick={handleNextQuestion}
+              className="w-full min-h-[46px] rounded-full bg-ink text-on-ink text-[14.5px] font-semibold flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.99] transition-all"
+            >
+              <span>Next question</span>
+              <ArrowRight size={15} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Quiz Complete Summary Card (driven strictly by real session outcomes) ─────
+
+export function QuizResultsCard({
+  outcomes,
+  onReviewMissed,
+  onNewQuiz,
+  onBackToTopic,
+}: {
+  outcomes: QuizOutcome[];
+  onReviewMissed?: (missedQuestions: string[]) => void;
+  onNewQuiz?: () => void;
+  onBackToTopic?: () => void;
+}) {
+  if (outcomes.length === 0) return null;
+
+  const total = outcomes.length;
+  const correct = outcomes.filter((o) => o.correct).length;
+  const missed = outcomes.filter((o) => !o.correct);
+
+  return (
+    <div className="my-2 space-y-3">
+      <div className="rounded-3xl border border-border bg-bg-2/55 p-4 sm:p-5 space-y-4">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-brand ring-4 ring-brand/15 text-white">
+            <Check size={20} strokeWidth={2.8} />
+          </div>
+          <div>
+            <p className="text-[12px] font-medium text-muted">Quiz complete</p>
+            <p className="text-[22px] font-bold tracking-tight text-ink leading-tight tabular-nums">
+              {correct} of {total} correct
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          {outcomes.map((o, idx) => (
+            <div key={idx} className="flex flex-col items-center gap-1">
+              <span
+                className={`flex h-9 w-9 items-center justify-center rounded-full text-white ${
+                  o.correct ? 'bg-brand' : 'bg-danger'
+                }`}
+              >
+                {o.correct ? <Check size={14} strokeWidth={3} /> : <X size={14} strokeWidth={3} />}
+              </span>
+              <span className="text-[11px] font-medium text-muted tabular-nums">Q{idx + 1}</span>
+            </div>
+          ))}
+        </div>
+
+        {missed.length > 0 && (
+          <div className="rounded-2xl bg-card border border-border px-4 py-3 text-[13px] leading-relaxed">
+            <p className="font-bold text-ink">
+              {missed.length} {missed.length === 1 ? 'question' : 'questions'} to look at again
+            </p>
+            <p className="mt-0.5 text-muted">
+              {missed
+                .map((m, i) => m.question || `Question ${i + 1}`)
+                .slice(0, 2)
+                .join(' · ')}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {missed.length > 0 && onReviewMissed && (
+        <button
+          type="button"
+          onClick={() =>
+            onReviewMissed(
+              missed.map((m) => m.question).filter((q): q is string => Boolean(q)),
+            )
+          }
+          className="w-full min-h-[48px] rounded-full bg-ink text-on-ink text-[14.5px] font-semibold flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.99] transition-all"
+        >
+          <span>
+            {missed.length === 1 ? 'Review the one I missed' : `Review ${missed.length} missed questions`}
+          </span>
+          <ArrowRight size={15} strokeWidth={2.2} />
+        </button>
+      )}
+
+      {(onNewQuiz || onBackToTopic) && (
+        <div className="grid grid-cols-2 gap-2.5">
+          {onNewQuiz && (
+            <button
+              type="button"
+              onClick={onNewQuiz}
+              className="min-h-[44px] rounded-full bg-bg-2 text-ink text-[13.5px] font-semibold hover:bg-bg-3 transition-colors"
+            >
+              New quiz
+            </button>
+          )}
+          {onBackToTopic && (
+            <button
+              type="button"
+              onClick={onBackToTopic}
+              className="min-h-[44px] rounded-full bg-bg-2 text-ink text-[13.5px] font-semibold hover:bg-bg-3 transition-colors"
+            >
+              Back to topic
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -303,14 +548,16 @@ function AssistantContent({
   displayedText,
   isRevealing,
   interactiveDisabled,
+  questionNumber,
   onSelectOption,
   onScored,
 }: {
   displayedText: string;
   isRevealing: boolean;
   interactiveDisabled?: boolean;
+  questionNumber?: number;
   onSelectOption?: (replyText: string) => void;
-  onScored?: (correct: boolean) => void;
+  onScored?: (correct: boolean, question?: string) => void;
 }) {
   const { before, quiz, after } = parseQuizBlock(displayedText);
 
@@ -329,6 +576,7 @@ function AssistantContent({
       {quiz && !isRevealing && (
         <QuizCard
           quiz={quiz}
+          questionNumber={questionNumber}
           disabled={interactiveDisabled}
           onSelectOption={onSelectOption}
           onScored={onScored}
@@ -354,6 +602,7 @@ export function ChatMessageItem({
   message,
   isStreaming,
   interactiveDisabled = false,
+  questionNumber,
   onStreamAdvance,
   onSelectOption,
   onScored,
@@ -361,9 +610,10 @@ export function ChatMessageItem({
   message: ChatMessage;
   isStreaming: boolean;
   interactiveDisabled?: boolean;
+  questionNumber?: number;
   onStreamAdvance?: () => void;
   onSelectOption?: (replyText: string) => void;
-  onScored?: (correct: boolean) => void;
+  onScored?: (correct: boolean, question?: string) => void;
 }) {
   const { displayedText, isRevealing } = useSmoothedText(message.content, isStreaming);
 
@@ -388,6 +638,7 @@ export function ChatMessageItem({
           displayedText={displayedText}
           isRevealing={isRevealing}
           interactiveDisabled={interactiveDisabled}
+          questionNumber={questionNumber}
           onSelectOption={onSelectOption}
           onScored={onScored}
         />

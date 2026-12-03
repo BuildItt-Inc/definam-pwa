@@ -6,7 +6,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AlertTriangle,
-  ChevronLeft,
   Eye,
   EyeOff,
   Loader2,
@@ -22,7 +21,7 @@ import {
 } from '@/lib/validations/auth';
 import { loginUser, logout, changePassword, ApiError } from '@/lib/api/auth';
 import { InfoCard } from '@/components/ui/InfoCard';
-import RecallLogo from '@/components/ui/RecallLogo';
+import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 
 function AdminLoginForm() {
   const router = useRouter();
@@ -138,35 +137,12 @@ function AdminLoginForm() {
   //  RENDER
   // ═════════════════════════════════════════════════════════════════════
   return (
-    <div className="min-h-screen bg-bg-0 flex flex-col justify-center px-4 py-8 sm:py-12">
-      <div className="w-full max-w-[390px] mx-auto">
-
-        {/* Back navigation */}
-        <button
-          type="button"
-          onClick={() => {
-            if (window.history.length > 1) {
-              router.back();
-            } else {
-              router.push('/');
-            }
-          }}
-          aria-label="Go back"
-          className="-ml-1 mb-2 p-1.5 text-ink/80 hover:text-ink active:scale-95 transition-all inline-flex items-center"
-        >
-          <ChevronLeft size={24} strokeWidth={2} />
-        </button>
-
-        {/* Brand logo */}
-        <div className="mb-3">
-          <RecallLogo markOnly className="h-10 w-10 text-brand" />
-        </div>
-
+    <AuthSplitShell>
         {/* ── LOGIN FORM ── */}
         {!forcePasswordChange && (
           <>
-            <h1 className="text-[28px] sm:text-[30px] font-bold text-ink tracking-tight mb-1.5 leading-tight">
-              Administrator Sign In
+            <h1 className="text-[28px] sm:text-[32px] font-bold text-ink tracking-tight mb-1.5 leading-tight">
+              Administrator sign in
             </h1>
             <p className="text-[14.5px] text-muted mb-6">
               Sign in with your school admin or platform credentials.
@@ -176,7 +152,7 @@ function AdminLoginForm() {
             {middlewareBanner && (
               <div
                 role="alert"
-                className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13.5px] text-red-700 font-medium"
+                className="mb-5 rounded-xl border border-danger/25 bg-danger-bg px-4 py-3 text-[13.5px] text-danger font-medium"
               >
                 {middlewareBanner}
               </div>
@@ -186,7 +162,7 @@ function AdminLoginForm() {
             {loginBannerError && (
               <div
                 role="alert"
-                className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13.5px] text-red-700 font-medium"
+                className="mb-5 rounded-xl border border-danger/25 bg-danger-bg px-4 py-3 text-[13.5px] text-danger font-medium"
               >
                 {loginBannerError}
               </div>
@@ -195,8 +171,8 @@ function AdminLoginForm() {
             <form onSubmit={handleLoginSubmit(onLoginSubmit)} noValidate className="space-y-4">
               {/* Username / email */}
               <div>
-                <label htmlFor="admin-username" className="block text-[14px] font-bold text-ink mb-1.5">
-                  Username or Email
+                <label htmlFor="admin-username" className="block text-[13.5px] font-semibold text-ink mb-1.5">
+                  Username or email
                 </label>
                 <input
                   id="admin-username"
@@ -207,7 +183,7 @@ function AdminLoginForm() {
                   placeholder="admin@yourschool.edu"
                   className={`w-full rounded-xl border ${
                     loginErrors.username ? 'border-danger' : 'border-border-2'
-                  } bg-card px-4 py-3 text-[16px] sm:text-[14.5px] text-ink placeholder:text-faint focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none transition-all touch-manipulation`}
+                  } bg-card px-4 py-3 text-[16px] sm:text-[14.5px] text-ink placeholder:text-faint focus:border-ink focus:ring-1 focus:ring-ink/10 focus:outline-none transition-all touch-manipulation`}
                   {...registerLogin('username')}
                 />
                 {loginErrors.username && (
@@ -219,7 +195,7 @@ function AdminLoginForm() {
 
               {/* Password */}
               <div>
-                <label htmlFor="admin-password" className="block text-[14px] font-bold text-ink mb-1.5">
+                <label htmlFor="admin-password" className="block text-[13.5px] font-semibold text-ink mb-1.5">
                   Password
                 </label>
                 <div className="relative">
@@ -230,7 +206,7 @@ function AdminLoginForm() {
                     placeholder="Your password"
                     className={`w-full rounded-xl border ${
                       loginErrors.password ? 'border-danger' : 'border-border-2'
-                    } bg-card px-4 py-3 pr-11 text-[16px] sm:text-[14.5px] text-ink placeholder:text-faint focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none transition-all touch-manipulation`}
+                    } bg-card px-4 py-3 pr-11 text-[16px] sm:text-[14.5px] text-ink placeholder:text-faint focus:border-ink focus:ring-1 focus:ring-ink/10 focus:outline-none transition-all touch-manipulation`}
                     {...registerLogin('password')}
                   />
                   <button
@@ -247,7 +223,7 @@ function AdminLoginForm() {
                   </button>
                 </div>
                 {loginErrors.password && (
-                  <p className="mt-1 text-xs text-red-600 font-medium">
+                  <p className="mt-1 text-xs text-danger font-medium">
                     {loginErrors.password.message}
                   </p>
                 )}
@@ -257,7 +233,7 @@ function AdminLoginForm() {
               <button
                 type="submit"
                 disabled={isLoginSubmitting}
-                className="w-full mt-2 rounded-xl bg-brand py-3.5 text-[15.5px] font-bold text-white shadow-sm hover:bg-brand-dark active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                className="w-full mt-2 min-h-[50px] rounded-full bg-ink py-3 text-[15px] font-semibold text-on-ink hover:opacity-90 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 {isLoginSubmitting ? (
                   <Loader2 size={18} className="animate-spin" aria-hidden />
@@ -268,13 +244,13 @@ function AdminLoginForm() {
             </form>
 
             {/* Footer link */}
-            <p className="mt-8 text-center text-[13px] text-muted">
+            <p className="mt-7 text-center text-[13.5px] text-muted">
               Not an administrator?{' '}
               <Link
                 href="/login"
-                className="font-semibold text-brand hover:text-brand-dark transition-colors"
+                className="font-semibold text-brand underline underline-offset-2 hover:text-brand-dark transition-colors"
               >
-                Student Sign In
+                Student sign in
               </Link>
             </p>
           </>
@@ -390,7 +366,7 @@ function AdminLoginForm() {
               <button
                 type="submit"
                 disabled={isChangeSubmitting}
-                className="w-full mt-2 rounded-xl bg-brand py-3.5 text-[15.5px] font-bold text-white shadow-sm hover:bg-brand-dark active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                className="w-full mt-2 min-h-[50px] rounded-full bg-ink py-3 text-[15px] font-semibold text-on-ink hover:opacity-90 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 {isChangeSubmitting ? (
                   <Loader2 size={18} className="animate-spin" aria-hidden />
@@ -404,8 +380,7 @@ function AdminLoginForm() {
             </form>
           </>
         )}
-      </div>
-    </div>
+    </AuthSplitShell>
   );
 }
 
