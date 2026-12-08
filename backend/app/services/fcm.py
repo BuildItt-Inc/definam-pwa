@@ -11,6 +11,7 @@ from typing import Any
 
 import firebase_admin
 from firebase_admin import credentials, messaging
+from firebase_admin import exceptions as firebase_exceptions
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -100,8 +101,10 @@ def extract_fcm_error_code(exc: BaseException | None) -> str:
         return "quota_exceeded"
     if isinstance(exc, messaging.ThirdPartyAuthError):
         return "third_party_auth_error"
-    if isinstance(exc, messaging.UnavailableError):
+    if isinstance(exc, firebase_exceptions.UnavailableError):
         return "unavailable"
+    if isinstance(exc, firebase_exceptions.InvalidArgumentError):
+        return "invalid_argument"
 
     code = getattr(exc, "code", None)
     if isinstance(code, str) and code.strip():
@@ -121,7 +124,10 @@ def is_invalid_token_exception(exc: BaseException | None) -> bool:
         return True
 
     msg = str(exc).lower()
-    if isinstance(exc, ValueError) and "token" in msg:
+    if (
+        isinstance(exc, (ValueError, firebase_exceptions.InvalidArgumentError))
+        and "token" in msg
+    ):
         return True
     return any(
         needle in msg
