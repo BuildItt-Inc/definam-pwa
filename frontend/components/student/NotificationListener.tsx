@@ -1,61 +1,74 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
+  getFcmDeviceType,
+  markFcmTokenSyncedForUser,
   onForegroundMessage,
   syncNotificationTokenIfPermitted,
 } from '@/lib/firebase';
+import { getCachedMe, getMe } from '@/lib/api/auth';
 import { registerNotificationToken } from '@/lib/api/notifications';
-import { useCelebration } from '@/components/ui/celebration/CelebrationContext';
+
+const FOREGROUND_DEDUP_MS = 5000;
 
 export function NotificationListener() {
   const router = useRouter();
-  const celebration = useCelebration();
+  const seenRef = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
     let active = true;
 
-    // Silently keep FCM token registered if the user already granted browser permission
-    void syncNotificationTokenIfPermitted().then(({ token, changed }) => {
+    async function syncToken() {
+      let userId = getCachedMe()?.id ?? null;
+      if (!userId) {
+        userId = await getMe()
+          .then((me) => me.id)
+          .catch(() => null);
+      }
+      if (!active) return;
+
+      const { token, changed } = await syncNotificationTokenIfPermitted(userId);
       if (!active || !token || !changed) return;
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-      void registerNotificationToken(token, isIOS ? 'ios_web' : 'web').catch(() => {});
-    });
+
+      await registerNotificationToken(token, getFcmDeviceType())
+        .then(() => {
+          markFcmTokenSyncedForUser(userId);
+        })
+        .catch(() => {});
+    }
+
+    void syncToken();
 
     const unsubscribe = onForegroundMessage(({ title, body, data }) => {
-      const notificationType = data?.type || 'recall';
-
-      if (notificationType === 'streak') {
-        const streakDays = parseInt(data?.streak || '1', 10);
-        if (celebration?.celebrate) {
-          celebration.celebrate({ type: 'streak', days: streakDays });
-        } else {
-          toast(title || 'Keep your streak alive', {
-            description: body || "Don't lose your streak! Complete today's review.",
-            action: {
-              label: 'Review Now',
-              onClick: () => router.push('/student/review'),
-            },
-          });
-        }
-      } else {
-        toast(title || 'Study Reminder', {
-          description: body || 'You have topics ready to study or review today.',
-          action: {
-            label: 'Review Now',
-            onClick: () => router.push('/student/review'),
-          },
-        });
+      const tag = data?.tag || data?.type || 'recall_due';
+      const dedupKey = `${tag}::${body || ''}`;
+      const now = Date.now();
+      const prev = seenRef.current.get(dedupKey);
+      if (prev && now - prev < FOREGROUND_DEDUP_MS) {
+        return;
       }
+      seenRef.current.set(dedupKey, now);
+
+      const targetLink = data?.link || '/student/review';
+      const actionLabel = targetLink.includes('/review') ? 'Review Now' : 'Open';
+
+      toast(title || 'Daily Review Reminder', {
+        description: body || 'You have topics due for review.',
+        action: {
+          label: actionLabel,
+          onClick: () => router.push(targetLink),
+        },
+      });
     });
 
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [router, celebration]);
+  }, [router]);
 
   return null;
 }

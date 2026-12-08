@@ -14,6 +14,8 @@ const DEFAULT_VAPID_KEY =
   'BPrUUZ-krMP5PzHIbClw3MA2_SG5-a_asn9FtUjTd2enKejZc1GgzY-KdxqVXqyIAg-xTGTpMBLD8aY24pKxK80';
 
 const FCM_TOKEN_STORAGE_KEY = 'definam_fcm_token';
+const FCM_USER_STORAGE_KEY = 'definam_fcm_user_id';
+const NOTIF_PROMPT_DISMISSED_KEY = 'recall_notif_prompt_dismissed';
 
 let app: FirebaseApp | null = null;
 let messaging: Messaging | null = null;
@@ -43,6 +45,11 @@ export function getFirebaseMessaging(): Messaging | null {
   return messaging;
 }
 
+export function getFcmDeviceType(): 'ios_web' | 'web' {
+  if (typeof navigator === 'undefined') return 'web';
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ? 'ios_web' : 'web';
+}
+
 export function getStoredFcmToken(): string | null {
   if (typeof window === 'undefined') return null;
   return localStorage.getItem(FCM_TOKEN_STORAGE_KEY);
@@ -53,9 +60,32 @@ export function setStoredFcmToken(token: string): void {
   localStorage.setItem(FCM_TOKEN_STORAGE_KEY, token);
 }
 
+export function getStoredFcmUserId(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(FCM_USER_STORAGE_KEY);
+}
+
+export function markFcmTokenSyncedForUser(userId?: string | null): void {
+  if (typeof window === 'undefined') return;
+  if (userId) {
+    localStorage.setItem(FCM_USER_STORAGE_KEY, userId);
+  }
+}
+
 export function clearStoredFcmToken(): void {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(FCM_TOKEN_STORAGE_KEY);
+  localStorage.removeItem(FCM_USER_STORAGE_KEY);
+}
+
+export function isNotificationPromptDismissed(): boolean {
+  if (typeof window === 'undefined') return true;
+  return localStorage.getItem(NOTIF_PROMPT_DISMISSED_KEY) === '1';
+}
+
+export function dismissNotificationPrompt(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(NOTIF_PROMPT_DISMISSED_KEY, '1');
 }
 
 async function waitForActiveServiceWorker(
@@ -91,41 +121,24 @@ async function waitForActiveServiceWorker(
   return activated && reg.active ? reg : null;
 }
 
-const FCM_FALLBACK_SCOPE = '/firebase-cloud-messaging-push-scope';
-
+/**
+ * Resolve the single PWA service worker registration at scope '/'.
+ * Never registers a second service worker scope so push subscriptions stay 1:1.
+ */
 async function resolveMessagingServiceWorker(): Promise<ServiceWorkerRegistration> {
-  // 1. Prefer existing active PWA registration on '/' (sw.js includes firebase-messaging-sw.js)
   const existingRoot = await navigator.serviceWorker.getRegistration('/');
   if (existingRoot?.active) {
     return existingRoot;
   }
 
   if (existingRoot && (existingRoot.installing || existingRoot.waiting)) {
-    const readyRoot = await waitForActiveServiceWorker(existingRoot, 6000);
+    const readyRoot = await waitForActiveServiceWorker(existingRoot, 8000);
     if (readyRoot?.active) return readyRoot;
-  } else if (!existingRoot) {
-    try {
-      const registeredRoot = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
-      const readyRoot = await waitForActiveServiceWorker(registeredRoot, 6000);
-      if (readyRoot?.active) return readyRoot;
-    } catch {
-      // Ignore /sw.js errors (e.g. dev mode) and fall through to lightweight FCM worker
-    }
   }
 
-  // 2. Fallback: register dedicated lightweight FCM worker under an isolated push scope.
-  // Push subscriptions are bound 1:1 to a single registration, so an isolated scope avoids
-  // any conflict or duplicate push delivery with /sw.js.
-  let fcmReg = await navigator.serviceWorker.getRegistration(FCM_FALLBACK_SCOPE);
-  if (!fcmReg || !fcmReg.active) {
-    fcmReg = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
-      scope: FCM_FALLBACK_SCOPE,
-    });
-    const readyFcm = await waitForActiveServiceWorker(fcmReg, 6000);
-    if (readyFcm?.active) return readyFcm;
-  }
-
-  if (fcmReg?.active) return fcmReg;
+  const registeredRoot = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+  const readyRoot = await waitForActiveServiceWorker(registeredRoot, 8000);
+  if (readyRoot?.active) return readyRoot;
 
   throw new Error('Could not activate notification service worker. Refresh the page and try again.');
 }
@@ -142,6 +155,7 @@ export async function requestNotificationPermissionAndGetToken(): Promise<string
   // Must be called directly within user gesture (critical for iOS)
   const permission = await Notification.requestPermission();
   if (permission === 'denied') {
+    dismissNotificationPrompt();
     throw new Error('Notifications are blocked by your browser. Enable permissions in site settings.');
   }
   if (permission !== 'granted') {
@@ -164,6 +178,7 @@ export async function requestNotificationPermissionAndGetToken(): Promise<string
 
     if (token) {
       setStoredFcmToken(token);
+      dismissNotificationPrompt();
       return token;
     }
     throw new Error('Push service did not return a device token. Please try again.');
@@ -180,11 +195,12 @@ export async function requestNotificationPermissionAndGetToken(): Promise<string
 }
 
 /**
- * Silently obtains or refreshes the FCM token only when Notification.permission is already 'granted'.
- * Never triggers a permission prompt. Useful for Android/PWA sessions where permission exists
- * but the local token was cleared or rotated.
+ * Silently obtains or refreshes the FCM token when Notification.permission is 'granted'.
+ * Reports changed=true if the token rotated or has not yet been synced for currentUserId.
  */
-export async function syncNotificationTokenIfPermitted(): Promise<{
+export async function syncNotificationTokenIfPermitted(
+  currentUserId?: string | null,
+): Promise<{
   token: string | null;
   changed: boolean;
 }> {
@@ -204,20 +220,23 @@ export async function syncNotificationTokenIfPermitted(): Promise<{
     const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY || DEFAULT_VAPID_KEY;
     const serviceWorkerRegistration = await resolveMessagingServiceWorker();
     const prevToken = getStoredFcmToken();
+    const prevUserId = getStoredFcmUserId();
     const token = await getToken(msg, { vapidKey, serviceWorkerRegistration });
     if (!token) return { token: null, changed: false };
-    if (token !== prevToken) {
+
+    const tokenChanged = token !== prevToken;
+    const userChanged = Boolean(currentUserId) && prevUserId !== currentUserId;
+    if (tokenChanged) {
       setStoredFcmToken(token);
-      return { token, changed: true };
     }
-    return { token, changed: false };
+    return { token, changed: tokenChanged || userChanged };
   } catch {
     return { token: null, changed: false };
   }
 }
 
 export function onForegroundMessage(
-  callback: (payload: { title?: string; body?: string; data?: Record<string, string> }) => void
+  callback: (payload: { title?: string; body?: string; data?: Record<string, string> }) => void,
 ): () => void {
   const msg = getFirebaseMessaging();
   if (!msg) return () => {};

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Sparkles, Zap } from 'lucide-react';
 import type { RecallItem } from '@/types/topics';
 import { QualityRating } from '@/components/student/QualityRating';
+import { NotificationPrompt } from '@/components/student/NotificationPrompt';
 import { submitRecallRating, getHomeData, getCachedHomeData } from '@/lib/api/topics';
 import { AnalyticsEvents } from '@/lib/analytics';
 import { toast } from '@/lib/toast';
@@ -116,9 +117,11 @@ export default function RecallSessionPage() {
         </div>
 
         {/* Next review hint */}
-        <p className="mb-8 w-full max-w-xs text-center text-[14px] leading-relaxed text-muted">
+        <p className="mb-6 w-full max-w-xs text-center text-[14px] leading-relaxed text-muted">
           Your spaced repetition schedule has been updated.
         </p>
+
+        <NotificationPrompt className="mb-6 w-full max-w-xs" />
 
         {/* Navigation */}
         <div className="flex w-full max-w-xs flex-col gap-3">

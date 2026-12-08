@@ -21,6 +21,7 @@ import { TopicListItem } from '@/components/student/TopicListItem';
 import { AnalyticsEvents } from '@/lib/analytics';
 import { LearningStep } from '@/components/student/LearningStep';
 import { PracticeQuestion } from '@/components/student/PracticeQuestion';
+import { NotificationPrompt } from '@/components/student/NotificationPrompt';
 import { ChatMessageItem } from '@/components/student/ChatMessageItem';
 import { useTopicChat } from '@/hooks/useTopicChat';
 import { getFollowUpSuggestions } from '@/lib/utils/chatFollowUps';
@@ -1348,17 +1349,20 @@ function LearningFlow({
               )}
 
               {step === 3 && showScoreSummary && (
-                <ScoreSummary
-                  score={score}
-                  total={totalQuestions}
-                  onContinue={() => advanceStep(4)}
-                  onRetry={() => {
-                    setDirection(-1);
-                    setScore(0);
-                    setQuestionIndex(0);
-                    setShowScoreSummary(false);
-                  }}
-                />
+                <>
+                  <ScoreSummary
+                    score={score}
+                    total={totalQuestions}
+                    onContinue={() => advanceStep(4)}
+                    onRetry={() => {
+                      setDirection(-1);
+                      setScore(0);
+                      setQuestionIndex(0);
+                      setShowScoreSummary(false);
+                    }}
+                  />
+                  <NotificationPrompt className="mt-4" />
+                </>
               )}
             </motion.div>
           </AnimatePresence>

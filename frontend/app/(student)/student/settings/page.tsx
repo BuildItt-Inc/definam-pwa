@@ -53,6 +53,8 @@ import {
   syncNotificationTokenIfPermitted,
   getStoredFcmToken,
   clearStoredFcmToken,
+  markFcmTokenSyncedForUser,
+  getFcmDeviceType,
 } from '@/lib/firebase';
 import {
   registerNotificationToken,
@@ -153,10 +155,13 @@ export default function SettingsPage() {
 
     // If browser permission is granted on this device but token isn't stored/synced yet, sync quietly.
     if (!stored) {
-      void syncNotificationTokenIfPermitted().then(({ token }) => {
+      const userId = getCachedMe()?.id;
+      void syncNotificationTokenIfPermitted(userId).then(({ token }) => {
         if (!token) return;
         setNotifEnabled(true);
-        void registerNotificationToken(token, isIOS ? 'ios_web' : 'web').catch(() => {});
+        void registerNotificationToken(token, getFcmDeviceType())
+          .then(() => markFcmTokenSyncedForUser(userId))
+          .catch(() => {});
       });
     }
   }, [isIOS]);
@@ -217,7 +222,8 @@ export default function SettingsPage() {
 
         const token = await requestNotificationPermissionAndGetToken();
         if (token) {
-          await registerNotificationToken(token, isIOS ? 'ios_web' : 'web');
+          await registerNotificationToken(token, getFcmDeviceType());
+          markFcmTokenSyncedForUser(me?.id ?? getCachedMe()?.id);
           setNotifEnabled(true);
           toast.success('Study reminders enabled');
         } else {
