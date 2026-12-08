@@ -3,18 +3,33 @@ from __future__ import annotations
 import json
 import logging
 import os
+import uuid
+from collections import Counter
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import firebase_admin
 from firebase_admin import credentials, messaging
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.core.config import get_settings
 from app.db.database import db_session
 from app.db.models import UserNotificationToken
 
 logger = logging.getLogger(__name__)
+
+_INVALID_TOKEN_CODES = frozenset(
+    {
+        "messaging/invalid-argument",
+        "messaging/registration-token-not-registered",
+        "messaging/mismatched-credential",
+        "UNREGISTERED",
+        "INVALID_ARGUMENT",
+        "SENDER_ID_MISMATCH",
+    }
+)
 
 # ── Initialize Firebase App ───────────────────────────────────────────────
 firebase_initialized = False
@@ -62,7 +77,7 @@ try:
                 )
             except Exception:
                 logger.warning(
-                    "No valid Firebase credentials found. FCM running in DRY RUN (logging-only) mode."
+                    "No valid Firebase credentials found. FCM running in DRY RUN mode."
                 )
     else:
         firebase_initialized = True
@@ -70,83 +85,192 @@ except Exception as e:
     logger.error("Error during Firebase Admin SDK initialization: %s", e)
 
 
+# ── Helpers ────────────────────────────────────────────────────────────────
+
+
+def extract_fcm_error_code(exc: BaseException | None) -> str:
+    """Return a concise, token-safe error code string for an FCM send exception."""
+    if exc is None:
+        return "unknown_error"
+    if isinstance(exc, messaging.UnregisteredError):
+        return "unregistered"
+    if isinstance(exc, messaging.SenderIdMismatchError):
+        return "sender_id_mismatch"
+    if isinstance(exc, messaging.QuotaExceededError):
+        return "quota_exceeded"
+    if isinstance(exc, messaging.ThirdPartyAuthError):
+        return "third_party_auth_error"
+    if isinstance(exc, messaging.UnavailableError):
+        return "unavailable"
+
+    code = getattr(exc, "code", None)
+    if isinstance(code, str) and code.strip():
+        return code.strip().lower().replace("/", "_")
+    return type(exc).__name__.lower()
+
+
+def is_invalid_token_exception(exc: BaseException | None) -> bool:
+    """Return True if FCM reported that the registration token is invalid or dead."""
+    if exc is None:
+        return False
+    if isinstance(exc, (messaging.UnregisteredError, messaging.SenderIdMismatchError)):
+        return True
+
+    code = getattr(exc, "code", None)
+    if isinstance(code, str) and code in _INVALID_TOKEN_CODES:
+        return True
+
+    msg = str(exc).lower()
+    if isinstance(exc, ValueError) and "token" in msg:
+        return True
+    return any(
+        needle in msg
+        for needle in (
+            "requested entity was not found",
+            "not a valid fcm registration token",
+            "registration-token-not-registered",
+            "unregistered",
+        )
+    )
+
+
+def _build_fcm_message(
+    *,
+    title: str,
+    body: str,
+    data: dict[str, str] | None,
+    tokens: list[str],
+    frontend_url: str,
+) -> messaging.MulticastMessage:
+    """Build a data-only Webpush MulticastMessage so the SW controls display once."""
+    clean_data = {str(k): str(v) for k, v in (data or {}).items()}
+    target_path = clean_data.get("link") or "/student/review"
+    if not target_path.startswith("/") and not target_path.startswith("http"):
+        target_path = "/" + target_path
+
+    clean_data["link"] = target_path
+    clean_data["title"] = title
+    clean_data["body"] = body
+    clean_data.setdefault("type", "recall_due")
+    clean_data.setdefault("tag", clean_data["type"])
+
+    base_url = frontend_url.rstrip("/")
+    icon_url = (
+        f"{base_url}/icons/icon-192.png"
+        if base_url.startswith("https://")
+        else "/icons/icon-192.png"
+    )
+    clean_data.setdefault("icon", icon_url)
+
+    fcm_link: str | None = None
+    if target_path.startswith("https://"):
+        fcm_link = target_path
+    elif base_url.startswith("https://"):
+        fcm_link = f"{base_url}{target_path}"
+
+    fcm_options = messaging.WebpushFCMOptions(link=fcm_link) if fcm_link else None
+    webpush_config = messaging.WebpushConfig(
+        headers={"Urgency": "high", "TTL": "86400"},
+        fcm_options=fcm_options,
+    )
+
+    return messaging.MulticastMessage(
+        webpush=webpush_config,
+        data=clean_data,
+        tokens=tokens,
+    )
+
+
 # ── FCM Operations ─────────────────────────────────────────────────────────
 
 
 async def register_token(
-    user_id: str, fcm_token: str, device_type: str | None = None
+    user_id: str,
+    fcm_token: str,
+    device_type: str | None = None,
+    *,
+    max_tokens_per_user: int | None = None,
 ) -> None:
-    """Store or update an FCM token for a user.
+    """Upsert an FCM token by unique token string and enforce per-user hygiene."""
+    cleaned_token = fcm_token.strip()
+    if not cleaned_token:
+        return
 
-    Enforces uniqueness of the fcm_token.
-    """
+    settings = get_settings()
+    token_cap = (
+        max_tokens_per_user
+        if max_tokens_per_user is not None
+        else max(1, settings.fcm_max_tokens_per_user)
+    )
+    now = datetime.now(tz=UTC)
+    ninety_days_ago = now - timedelta(days=90)
+
     async with db_session() as session:
-        # Check if this token is already registered to anyone
-        stmt = select(UserNotificationToken).where(
-            UserNotificationToken.fcm_token == fcm_token
-        )
-        existing = (await session.execute(stmt)).scalar_one_or_none()
-
-        now = datetime.now(tz=UTC)
-        if existing:
-            if existing.user_id == user_id:
-                # Update last used timestamp
-                await session.execute(
-                    update(UserNotificationToken)
-                    .where(UserNotificationToken.id == existing.id)
-                    .values(last_used_at=now, device_type=device_type)
-                )
-            else:
-                # Re-assign token to the new user (e.g. log out / log in as someone else)
-                await session.execute(
-                    update(UserNotificationToken)
-                    .where(UserNotificationToken.id == existing.id)
-                    .values(user_id=user_id, last_used_at=now, device_type=device_type)
-                )
-        else:
-            # Create new token record
-            new_token = UserNotificationToken(
+        upsert_stmt = (
+            pg_insert(UserNotificationToken)
+            .values(
+                id=str(uuid.uuid4()),
                 user_id=user_id,
-                fcm_token=fcm_token,
+                fcm_token=cleaned_token,
                 device_type=device_type,
                 created_at=now,
                 last_used_at=now,
             )
-            session.add(new_token)
-
-        # Prune older tokens for this user on the same device_type (e.g. user re-subscribed
-        # on the same browser — keep only the new token to prevent 2× delivery).
-        if device_type:
-            await session.execute(
-                delete(UserNotificationToken).where(
-                    UserNotificationToken.user_id == user_id,
-                    UserNotificationToken.device_type == device_type,
-                    UserNotificationToken.fcm_token != fcm_token,
-                )
+            .on_conflict_do_update(
+                index_elements=["fcm_token"],
+                set_={
+                    "user_id": user_id,
+                    "device_type": device_type,
+                    "last_used_at": now,
+                },
             )
+        )
+        await session.execute(upsert_stmt)
 
-        # Always prune tokens that haven't been used in 90 days (stale browsers / reinstalls)
-        ninety_days_ago = now - timedelta(days=90)
+        # Prune tokens that have not been refreshed in 90 days
         await session.execute(
             delete(UserNotificationToken).where(
                 UserNotificationToken.user_id == user_id,
-                UserNotificationToken.fcm_token != fcm_token,
+                UserNotificationToken.fcm_token != cleaned_token,
                 UserNotificationToken.last_used_at < ninety_days_ago,
             )
         )
+
+        # Cap total tokens per user, keeping the most recently used
+        token_ids_result = await session.execute(
+            select(UserNotificationToken.id)
+            .where(UserNotificationToken.user_id == user_id)
+            .order_by(
+                UserNotificationToken.last_used_at.desc(),
+                UserNotificationToken.created_at.desc(),
+            )
+        )
+        ordered_ids = list(token_ids_result.scalars().all())
+        if len(ordered_ids) > token_cap:
+            excess_ids = ordered_ids[token_cap:]
+            await session.execute(
+                delete(UserNotificationToken).where(
+                    UserNotificationToken.id.in_(excess_ids)
+                )
+            )
 
         await session.commit()
         logger.info("FCM token registered/updated for user %s.", user_id)
 
 
-async def unregister_token(fcm_token: str) -> None:
-    """Explicitly remove an FCM token from database (e.g. on logout)."""
+async def unregister_token(fcm_token: str, user_id: str | None = None) -> None:
+    """Explicitly remove an FCM token from the database (e.g. on logout)."""
+    cleaned_token = fcm_token.strip()
+    if not cleaned_token:
+        return
+
     async with db_session() as session:
-        await session.execute(
-            delete(UserNotificationToken).where(
-                UserNotificationToken.fcm_token == fcm_token
-            )
+        stmt = delete(UserNotificationToken).where(
+            UserNotificationToken.fcm_token == cleaned_token
         )
+        if user_id is not None:
+            stmt = stmt.where(UserNotificationToken.user_id == user_id)
+        await session.execute(stmt)
         await session.commit()
         logger.info("FCM token unregistered.")
 
@@ -156,28 +280,43 @@ async def send_multicast_fcm(
     title: str,
     body: str,
     data: dict[str, str] | None = None,
+    *,
+    fcm_sender: Callable[[messaging.MulticastMessage], Any] | None = None,
 ) -> dict[str, Any]:
-    """Send a push notification to all active devices of specified users.
+    """Send a data-only push notification to all active devices of given users.
 
-    Cleans up any expired or unregistered tokens automatically.
+    Automatically purges invalid or unregistered tokens from the database.
     """
     if not user_ids:
-        return {"status": "skipped", "reason": "no users"}
+        return {
+            "status": "skipped",
+            "reason": "no users",
+            "success_count": 0,
+            "failure_count": 0,
+            "purged_count": 0,
+            "error_codes": {},
+            "dry_run": False,
+        }
 
-    # Fetch all tokens for these users
     async with db_session() as session:
         stmt = select(UserNotificationToken).where(
             UserNotificationToken.user_id.in_(user_ids)
         )
-        tokens_result = (await session.execute(stmt)).scalars().all()
+        tokens_result = list((await session.execute(stmt)).scalars().all())
 
     if not tokens_result:
-        logger.info("No registered FCM tokens found for users: %s", user_ids)
-        return {"status": "skipped", "reason": "no registered devices"}
+        return {
+            "status": "skipped",
+            "reason": "no registered devices",
+            "success_count": 0,
+            "failure_count": 0,
+            "purged_count": 0,
+            "error_codes": {},
+            "dry_run": False,
+        }
 
-    # Group tokens for batching and deduplicate by token string
-    seen_tokens = set()
-    token_records = []
+    seen_tokens: set[str] = set()
+    token_records: list[dict[str, str]] = []
     for r in tokens_result:
         if r.fcm_token not in seen_tokens:
             seen_tokens.add(r.fcm_token)
@@ -187,114 +326,68 @@ async def send_multicast_fcm(
 
     tokens = [r["token"] for r in token_records]
 
-    # FCM allows up to 500 tokens in a multicast message
+    if fcm_sender is None and not firebase_initialized:
+        logger.info(
+            "[DRY RUN FCM] Skipping send to %d device(s); Firebase credentials not configured.",
+            len(tokens),
+        )
+        return {
+            "status": "dry_run",
+            "dry_run": True,
+            "success_count": 0,
+            "failure_count": 0,
+            "purged_count": 0,
+            "error_codes": {"fcm_not_configured": len(tokens)},
+        }
+
+    sender = fcm_sender or messaging.send_each_for_multicast
+    settings = get_settings()
+    frontend_url = settings.frontend_url or ""
+
     success_count = 0
     failure_count = 0
     tokens_to_remove: list[str] = []
+    error_counts: Counter[str] = Counter()
 
-    # Batch multicast sending in chunks of 500
     for i in range(0, len(tokens), 500):
         batch_tokens = tokens[i : i + 500]
         batch_records = token_records[i : i + 500]
 
-        if not firebase_initialized:
-            logger.info(
-                "[DRY RUN FCM] Sending notification to %d devices: '%s' - '%s'",
-                len(batch_tokens),
-                title,
-                body,
-            )
-            success_count += len(batch_tokens)
-            continue
-
         try:
-            settings = get_settings()
-            frontend_url = (settings.frontend_url or "").rstrip("/")
-
-            target_path = (data or {}).get("link") or "/student/review"
-            if not target_path.startswith("/") and not target_path.startswith("http"):
-                target_path = "/" + target_path
-
-            # Firebase Admin SDK requires WebpushFCMOptions.link to be a valid HTTPS URL.
-            # If frontend_url is not HTTPS or absent, omit fcm_options so serialization doesn't fail.
-            fcm_link = None
-            if target_path.startswith("https://"):
-                fcm_link = target_path
-            elif frontend_url.startswith("https://"):
-                fcm_link = f"{frontend_url}{target_path}"
-
-            fcm_options = (
-                messaging.WebpushFCMOptions(link=fcm_link) if fcm_link else None
-            )
-
-            # Prepare message with WebpushConfig for browser notifications
-            icon_url = (
-                f"{frontend_url}/icons/icon-192.png"
-                if frontend_url.startswith("https://")
-                else "/icons/icon-192.png"
-            )
-            # Ensure all values in data payload are strings (FCM requirement)
-            clean_data = {str(k): str(v) for k, v in (data or {}).items()}
-            if "link" not in clean_data:
-                clean_data["link"] = target_path
-
-            # Tag allows the browser/OS to collapse multiple or duplicate notifications into one
-            notification_tag = clean_data.get("type") or "recall-notification"
-            webpush_config = messaging.WebpushConfig(
-                notification=messaging.WebpushNotification(
-                    title=title,
-                    body=body,
-                    icon=icon_url,
-                    badge=icon_url,
-                    tag=notification_tag,
-                ),
-                fcm_options=fcm_options,
-            )
-
-            message = messaging.MulticastMessage(
-                notification=messaging.Notification(
-                    title=title,
-                    body=body,
-                ),
-                webpush=webpush_config,
-                data=clean_data,
+            message = _build_fcm_message(
+                title=title,
+                body=body,
+                data=data,
                 tokens=batch_tokens,
+                frontend_url=frontend_url,
             )
-
-            # Send multicast
-            response = messaging.send_each_for_multicast(message)
+            response = sender(message)
             success_count += response.success_count
             failure_count += response.failure_count
 
-            # Find invalid / unregistered tokens to purge them from database
             for index, response_item in enumerate(response.responses):
                 if not response_item.success:
                     token = batch_tokens[index]
                     record_id = batch_records[index]["id"]
                     exc = response_item.exception
+                    err_code = extract_fcm_error_code(exc)
+                    error_counts[err_code] += 1
                     logger.warning(
-                        "FCM send failed for token %s (record ID: %s): %s",
-                        token[:15] + "...",
+                        "FCM send failed for token record %s: error_code=%s",
                         record_id,
-                        exc,
+                        err_code,
                     )
-
-                    # UnregisteredError means the token is no longer valid/expired
-                    if isinstance(exc, messaging.UnregisteredError) or (
-                        hasattr(exc, "code")
-                        and exc.code
-                        in [
-                            "messaging/invalid-argument",
-                            "messaging/registration-token-not-registered",
-                        ]
-                    ):
+                    if is_invalid_token_exception(exc):
                         tokens_to_remove.append(token)
-
         except Exception as e:
-            logger.error("Critical error during multicast FCM sending: %s", e)
+            err_code = extract_fcm_error_code(e)
+            error_counts[err_code] += len(batch_tokens)
             failure_count += len(batch_tokens)
+            logger.error(
+                "Critical error during multicast FCM sending: error_code=%s",
+                err_code,
+            )
 
-    # Automatically purge expired / stale tokens from the database
     if tokens_to_remove:
         async with db_session() as session:
             await session.execute(
@@ -303,13 +396,13 @@ async def send_multicast_fcm(
                 )
             )
             await session.commit()
-        logger.info(
-            "Automatically purged %d expired FCM tokens.", len(tokens_to_remove)
-        )
+        logger.info("Purged %d invalid/unregistered FCM token(s).", len(tokens_to_remove))
 
     return {
         "status": "completed",
+        "dry_run": False,
         "success_count": success_count,
         "failure_count": failure_count,
         "purged_count": len(tokens_to_remove),
+        "error_codes": dict(error_counts),
     }

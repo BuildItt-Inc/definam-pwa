@@ -540,8 +540,8 @@ async def get_progress(claims: CurrentUserDep) -> dict:
 
 
 class FCMTokenRegisterRequest(BaseModel):
-    fcm_token: str
-    device_type: str | None = None
+    fcm_token: str = Field(..., min_length=1, max_length=4096)
+    device_type: str | None = Field(default=None, max_length=50)
 
 
 @router.post("/notification-token")
@@ -552,8 +552,12 @@ async def register_notification_token(
     """Register or update an FCM registration token for the authenticated user."""
     from app.services.fcm import register_token
 
+    cleaned_token = body.fcm_token.strip()
+    if not cleaned_token:
+        raise BadRequestError("FCM token cannot be empty.")
+
     user_id: str = claims["sub"]
-    await register_token(user_id, body.fcm_token, body.device_type)
+    await register_token(user_id, cleaned_token, body.device_type)
     return {"ok": True}
 
 
@@ -562,8 +566,9 @@ async def unregister_notification_token(
     fcm_token: str,
     claims: CurrentUserDep,
 ) -> dict:
-    """Unregister/delete an FCM token."""
+    """Unregister/delete an FCM token belonging to the authenticated user."""
     from app.services.fcm import unregister_token
 
-    await unregister_token(fcm_token)
+    user_id: str = claims["sub"]
+    await unregister_token(fcm_token, user_id=user_id)
     return {"ok": True}

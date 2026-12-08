@@ -65,6 +65,12 @@ class Settings(BaseSettings):
     firebase_service_account_json: str = ""
     onesignal_app_id: str = ""
     onesignal_api_key: str = ""
+    cron_secret: str = ""
+    notification_timezone: str = "Africa/Lagos"
+    notification_send_hour: int = 8
+    inactivity_reminder_days: int = 3
+    inactivity_cooldown_days: int = 7
+    fcm_max_tokens_per_user: int = 5
 
     # ── Observability (Sentry) ─────────────────────────────────
     sentry_dsn: str = ""
