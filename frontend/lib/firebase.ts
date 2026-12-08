@@ -151,7 +151,6 @@ async function resolveMessagingServiceWorker(): Promise<ServiceWorkerRegistratio
   console.warn('Service worker activation failed:', {
     installing: registeredRoot.installing?.state ?? null,
     waiting: registeredRoot.waiting?.state ?? null,
-    active: registeredRoot.active?.state ?? null,
   });
   throw new Error('Could not activate notification service worker. Refresh the page and try again.');
 }
