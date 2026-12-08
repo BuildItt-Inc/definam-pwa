@@ -9,12 +9,31 @@ safe to call multiple times in the same session.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from datetime import date as date_type
 
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import DailyActivity
+
+
+def compute_streak(days_desc: list[date_type], today: date_type) -> int:
+    """Count consecutive calendar days (desc-ordered) ending today or yesterday."""
+    if not days_desc:
+        return 0
+
+    streak = 0
+    expected = today
+
+    for d in days_desc:
+        if d == expected or (streak == 0 and d == today - timedelta(days=1)):
+            streak += 1
+            expected = d - timedelta(days=1)
+        else:
+            break
+
+    return streak
 
 
 async def touch_daily_activity(session: AsyncSession, user_id: str) -> bool:

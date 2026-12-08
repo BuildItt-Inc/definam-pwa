@@ -17,6 +17,7 @@ from app.core.exceptions import BadRequestError, NotFoundError
 from app.db.database import db_session
 from app.db.models import Chapter, DailyRecallQueue, Subject, Topic, TopicReview
 from app.services.activity import touch_daily_activity
+from app.services.recall_utils import is_valid_recall_questions
 from app.services.sm2 import sm2_calculate
 
 # Redis is optional — import best-effort so missing REDIS_URL doesn't crash startup
@@ -243,13 +244,11 @@ async def _refresh_recall_queue(user_id: str):
         )
         due_topics = []
         for review, title, recall_qs, subject_name in result:
-            # Skip if recall_questions is not a dict with both required fields
-            if not isinstance(recall_qs, dict):
+            if not is_valid_recall_questions(recall_qs):
                 continue
-            question = recall_qs.get("question")
-            model_answer = recall_qs.get("model_answer")
-            if not question or not model_answer:
-                continue  # skip if either field is missing
+
+            question = recall_qs["question"]
+            model_answer = recall_qs["model_answer"]
 
             due_topics.append(
                 {

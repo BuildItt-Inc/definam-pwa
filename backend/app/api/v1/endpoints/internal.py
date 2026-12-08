@@ -1,16 +1,19 @@
 from __future__ import annotations
 
+import hmac
 from uuid import UUID
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 from sqlalchemy import update
 
 from app.api.deps import SuperAdminDep
+from app.core.config import get_settings
 from app.core.enums import AuditAction
 from app.core.exceptions import BadRequestError
 from app.db.database import db_session
 from app.db.models import Topic, User
 from app.services.audit import get_client_ip, write_audit_log
+from app.services.notifications import NotificationKind, run_daily_notifications
 
 router = APIRouter()
 
@@ -93,3 +96,25 @@ async def publish_topic(
         await session.commit()
 
     return {"status": "success", "message": f"Topic {topic_id} published."}
+
+
+@router.post("/notifications/daily")
+async def trigger_daily_notifications(
+    x_cron_secret: str | None = Header(default=None, alias="X-Cron-Secret"),
+    kind: NotificationKind = Query(default="all"),
+) -> dict:
+    """Trigger idempotent daily push notifications from an external scheduler.
+
+    Requires the configured CRON_SECRET via the X-Cron-Secret header.
+    """
+    settings = get_settings()
+    expected = settings.cron_secret.strip()
+    if not expected or not x_cron_secret or not hmac.compare_digest(
+        x_cron_secret, expected
+    ):
+        raise HTTPException(
+            status_code=401, detail="Invalid or missing cron secret."
+        )
+
+    summary = await run_daily_notifications(kind=kind)
+    return {"status": "success", **summary}

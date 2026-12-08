@@ -49,10 +49,10 @@ class WorkerSettings:
 
     functions = [run_daily_recall_job, run_daily_streak_job]
     cron_jobs = [
-        # Run daily recall notifications at 08:00 AM UTC
-        cron(run_daily_recall_job, hour=8, minute=0),
-        # Run daily streak notifications at 08:05 AM UTC
-        cron(run_daily_streak_job, hour=8, minute=5),
+        # Run daily recall notifications at 07:00 UTC (08:00 Africa/Lagos)
+        cron(run_daily_recall_job, hour=7, minute=0),
+        # Run daily streak notifications at 07:05 UTC (08:05 Africa/Lagos)
+        cron(run_daily_streak_job, hour=7, minute=5),
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     on_startup = startup

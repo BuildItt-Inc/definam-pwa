@@ -22,6 +22,7 @@ from app.db.models import (
     TopicReview,
     User,
 )
+from app.services.activity import compute_streak as _compute_streak
 
 router = APIRouter(tags=["students"])
 
@@ -244,30 +245,6 @@ async def _get_streak_active_days(session, user_id: str) -> list[date]:
     days.update(r.day for r in completed_days_result)
 
     return sorted(days, reverse=True)
-
-
-def _compute_streak(days_desc: list, today: date) -> int:
-    """Count consecutive calendar days (desc-ordered) ending today or yesterday."""
-    from datetime import timedelta
-
-    if not days_desc:
-        return 0
-
-    streak = 0
-    expected = today
-
-    for d in days_desc:
-        if d == expected:
-            streak += 1
-            expected = d - timedelta(days=1)
-        elif streak == 0 and d == today - timedelta(days=1):
-            # Allow streak starting from yesterday if no session yet today
-            streak += 1
-            expected = d - timedelta(days=1)
-        else:
-            break
-
-    return streak
 
 
 def _compute_completion_percent(topics_studied: int, total_topics: int) -> int:
