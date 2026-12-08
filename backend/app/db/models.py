@@ -660,3 +660,39 @@ class SuperAdminInvite(Base):
     acceptee: Mapped[User | None] = relationship(
         "User", foreign_keys=[accepted_by], lazy="select"
     )
+
+
+# ── Notification Log (Idempotency & Audit) ─────────────────────────────────
+
+
+class NotificationLog(Base):
+    """Tracks push notification dispatches per user, kind, and local date."""
+
+    __tablename__ = "notification_log"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "kind",
+            "local_date",
+            name="uq_notification_log_user_kind_date",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(
+        UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    user_id: Mapped[str] = mapped_column(
+        UUID(as_uuid=False),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    kind: Mapped[str] = mapped_column(String(50), nullable=False)
+    local_date: Mapped[date_type] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="pending")
+    error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(tz=UTC)
+    )
+
+    user: Mapped[User] = relationship("User")
