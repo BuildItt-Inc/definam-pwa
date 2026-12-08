@@ -53,12 +53,10 @@ import {
   syncNotificationTokenIfPermitted,
   getStoredFcmToken,
   clearStoredFcmToken,
-  showLocalNotification,
 } from '@/lib/firebase';
 import {
   registerNotificationToken,
   unregisterNotificationToken,
-  sendTestNotification,
 } from '@/lib/api/notifications';
 import { toast } from '@/lib/toast';
 import type { UserMe } from '@/types/auth';
@@ -136,7 +134,6 @@ export default function SettingsPage() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [notifEnabled, setNotifEnabled] = useState(false);
   const [notifLoading, setNotifLoading] = useState(false);
-  const [testNotifLoading, setTestNotifLoading] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>('system');
 
   useEffect(() => {
@@ -231,46 +228,6 @@ export default function SettingsPage() {
       toast.error(err instanceof Error ? err.message : 'Failed to update notifications');
     } finally {
       setNotifLoading(false);
-    }
-  }
-
-  async function handleSendTestNotification() {
-    setTestNotifLoading(true);
-    try {
-      const token = getStoredFcmToken();
-      let sentViaCloud = false;
-
-      if (token) {
-        try {
-          const res = await sendTestNotification();
-          sentViaCloud = Boolean(res.result?.success_count && res.result.success_count > 0);
-          if (sentViaCloud) {
-            toast.success('Test notification sent to your device!');
-          }
-        } catch {
-          sentViaCloud = false;
-        }
-      }
-
-      if (!sentViaCloud) {
-        const shown = await showLocalNotification('Recall Test Notification', {
-          body: 'Push notifications are working on this device.',
-          tag: 'recall-test-alert',
-        });
-        if (shown) {
-          toast.success(
-            token
-              ? 'Local notification shown. If cloud reminders do not arrive, toggle Study reminders off and on.'
-              : 'Test notification delivered locally!',
-          );
-        } else {
-          toast.error('Notifications are blocked or unavailable on this device. Check browser site settings.');
-        }
-      }
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to send test notification');
-    } finally {
-      setTestNotifLoading(false);
     }
   }
 
@@ -641,22 +598,6 @@ export default function SettingsPage() {
                       className="mt-1 text-[12px] font-semibold text-ink underline"
                     >
                       View iPhone guide →
-                    </button>
-                  </div>
-                )}
-
-                {notifEnabled && (
-                  <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-bg-0 px-3 py-2 border border-border">
-                    <span className="text-[12px] text-muted truncate">
-                      Verify alerts on this device
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleSendTestNotification()}
-                      disabled={testNotifLoading}
-                      className="shrink-0 rounded-lg border border-border-2 bg-card px-2.5 py-1 text-[11.5px] font-semibold text-ink hover:bg-bg-2 active:scale-95 disabled:opacity-50"
-                    >
-                      {testNotifLoading ? 'Testing…' : 'Send test'}
                     </button>
                   </div>
                 )}
