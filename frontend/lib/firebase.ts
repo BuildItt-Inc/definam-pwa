@@ -90,7 +90,7 @@ export function dismissNotificationPrompt(): void {
 
 async function waitForActiveServiceWorker(
   reg: ServiceWorkerRegistration,
-  timeoutMs: number = 8000,
+  timeoutMs: number = 12000,
 ): Promise<ServiceWorkerRegistration | null> {
   if (reg.active) return reg;
 
@@ -126,20 +126,33 @@ async function waitForActiveServiceWorker(
  * Never registers a second service worker scope so push subscriptions stay 1:1.
  */
 async function resolveMessagingServiceWorker(): Promise<ServiceWorkerRegistration> {
+  // Clean up any legacy isolated FCM push scope registration from older builds.
+  void navigator.serviceWorker
+    .getRegistration('/firebase-cloud-messaging-push-scope')
+    .then((legacyReg) => legacyReg?.unregister())
+    .catch(() => {});
+
   const existingRoot = await navigator.serviceWorker.getRegistration('/');
   if (existingRoot?.active) {
     return existingRoot;
   }
 
   if (existingRoot && (existingRoot.installing || existingRoot.waiting)) {
-    const readyRoot = await waitForActiveServiceWorker(existingRoot, 8000);
+    const readyRoot = await waitForActiveServiceWorker(existingRoot, 12000);
     if (readyRoot?.active) return readyRoot;
   }
 
   const registeredRoot = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
-  const readyRoot = await waitForActiveServiceWorker(registeredRoot, 8000);
+  if (registeredRoot.active) return registeredRoot;
+
+  const readyRoot = await waitForActiveServiceWorker(registeredRoot, 12000);
   if (readyRoot?.active) return readyRoot;
 
+  console.warn('Service worker activation failed:', {
+    installing: registeredRoot.installing?.state ?? null,
+    waiting: registeredRoot.waiting?.state ?? null,
+    active: registeredRoot.active?.state ?? null,
+  });
   throw new Error('Could not activate notification service worker. Refresh the page and try again.');
 }
 

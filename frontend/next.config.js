@@ -38,6 +38,10 @@ try {
       cacheStartUrl: false,
       dynamicStartUrl: false,
       importScripts: ['/firebase-messaging-sw.js'],
+      // Next.js 15 emits internal manifests (e.g. app-build-manifest.json) and
+      // route-group chunks that 404 if precached by Workbox, aborting SW install.
+      // Runtime caching handles /_next/static/* safely without failing install.
+      buildExcludes: [() => true],
     })(baseConfig);
   }
 } catch (e) {
