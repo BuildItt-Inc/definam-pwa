@@ -13,6 +13,8 @@ from app.core.config import get_settings
 from app.core.handlers import register_exception_handlers
 from app.core.limiter import limiter
 
+import utils.transport
+import utils.session
 logger = logging.getLogger(__name__)
 
 settings = get_settings()
