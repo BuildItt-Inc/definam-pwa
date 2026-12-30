@@ -1,4 +1,4 @@
-name: DefinAm Backend CI
+name: Recall Backend CI
 
 on:
   push:

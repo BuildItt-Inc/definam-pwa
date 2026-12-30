@@ -1,6 +1,6 @@
-# DefinAm Backend
+# Recall Backend
 
-FastAPI backend for the DefinAm learning platform.
+FastAPI backend for the Recall learning platform.
 
 ## Stack
 
