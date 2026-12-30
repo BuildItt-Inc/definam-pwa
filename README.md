@@ -1,47 +1,69 @@
-# DefinAm PWA
+# Recall
 
-Monorepo for the DefinAm College Mode learning platform — a Next.js PWA frontend paired with a FastAPI backend.
+AI-powered spaced-repetition learning platform for secondary school students — built as a monorepo pairing a **Next.js PWA** frontend with a **FastAPI** backend.
+
+**Live site:** [recallr.org](https://recallr.org)
+
+## Overview
+
+- **Structured Learning** — SS1–SS3 curriculum subjects organized into chapters and topics with step-by-step explanations, worked examples, and practice questions.
+- **Spaced Repetition (Daily Review)** — Scheduled review queues surface due topics at intervals to reinforce long-term retention.
+- **Zikora AI Tutor** — Interactive in-app study tutor and quiz drawer available across student screens and dedicated topic chat.
+- **Progress & Streaks** — Activity heatmap, mastery tracking, and study streak indicators synced from the API.
+- **School & Individual Access** — Individual subscription/access-code onboarding and school administrator portals.
 
 ## Repository Structure
 
-```
-definam-pwa/
+```text
+recall/
 ├── frontend/          # Next.js 15 PWA (App Router, TypeScript, Tailwind CSS)
-└── backend/           # FastAPI REST API (Python 3.12, uv)
+├── backend/           # FastAPI REST API (Python 3.12, SQLAlchemy, Alembic, uv)
+├── docs/              # Project audits and documentation
+├── scripts/           # Repository utility scripts
+├── .github/           # Issue/PR templates and CI workflows
+└── .husky/            # Pre-commit hooks (lint-staged + Ruff)
 ```
 
-## Stack
+## Tech Stack
 
-### Frontend
-- **Framework**: Next.js 15 (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS
-- **Cache**: Upstash Redis
+### Frontend (`frontend/`)
+- **Framework:** Next.js 15 (App Router) with `next-pwa`
+- **Language:** TypeScript (React 18)
+- **Styling:** Tailwind CSS (light, dark, and system themes)
+- **Forms & Validation:** React Hook Form + Zod
+- **Motion & Icons:** Framer Motion + Lucide React
+- **Notifications & Observability:** Firebase Cloud Messaging, Sentry, PostHog
+- **Testing & Linting:** Jest, ESLint (`next lint`), TypeScript (`tsc --noEmit`)
 
-### Backend
-- **Framework**: FastAPI
-- **Runtime**: Python 3.12
-- **Package manager**: uv
-- **Linting**: Ruff
-- **Testing**: pytest
+### Backend (`backend/`)
+- **Framework:** FastAPI (Python 3.12+)
+- **Database & Migrations:** PostgreSQL (SQLAlchemy Async + `asyncpg` + `pgvector`) + Alembic
+- **Background Jobs & Cache:** Redis + `arq`
+- **AI Providers:** Anthropic, OpenAI, Google GenAI, Groq
+- **Auth & Messaging:** PyJWT, Passlib/bcrypt, Firebase Admin, Resend / SMTP
+- **Package Manager, Linting & Testing:** `uv`, Ruff, pytest
 
-## Branch Strategy
+## Local Development
 
-| Branch | Purpose |
-|---|---|
-| `main` | Production |
-| `dev` | Staging |
-| `feature/*` | Feature branches |
-
-## Quick Start
+### Prerequisites
+- Node.js `>=20` and npm
+- Python `>=3.12` and [`uv`](https://docs.astral.sh/uv/)
 
 ### Frontend
 
 ```bash
 cd frontend
 cp .env.example .env.local
-npm install
+npm install --legacy-peer-deps
 npm run dev
+```
+
+Useful scripts:
+```bash
+npm run type-check   # tsc --noEmit
+npm run lint         # next lint
+npm test             # jest --passWithNoTests
+npm run build        # next build (generates service worker)
 ```
 
 ### Backend
@@ -50,31 +72,44 @@ npm run dev
 cd backend
 cp .env.example .env
 uv sync --extra dev
-# runs database migrations
 uv run alembic upgrade head
 uv run fastapi dev app/main.py
 ```
 
-## CI/CD Pipeline
+Useful checks:
+```bash
+uv run ruff check .
+uv run pytest
+```
 
-GitHub Actions runs three jobs on every push/PR to `main` or `dev`:
+## Branch Strategy
 
-| Job | What it does |
+| Branch | Purpose |
 |---|---|
-| `frontend` | `npm ci` → lint → type-check → test → build |
-| `backend` | `uv sync` → `ruff check` → `pytest` |
-| `trivy-scan` | Filesystem vulnerability scan (CRITICAL/HIGH CVEs), results uploaded to GitHub Security tab |
+| `main` | Production ([recallr.org](https://recallr.org)) |
+| `dev` | Default / integration & staging branch |
+| `feat/*`, `fix/*`, `refactor/*`, `chore/*`, `docs/*` | Working branches (PR into `dev`) |
+
+## CI/CD Pipelines
+
+GitHub Actions runs automatically on pushes and pull requests to `main` and `dev`:
+
+- **Recall Frontend CI** (`.github/workflows/frontend-ci.yml`): installs dependencies (`npm install --legacy-peer-deps`), runs lint, type-check, Jest tests, and production `next build`, followed by a Trivy filesystem security scan (`CRITICAL`/`HIGH`).
+- **Recall Backend CI** (`.github/workflows/backend-ci.yml`): installs dependencies (`uv sync --extra dev`), runs Ruff and pytest, builds the backend Docker image (no push), and runs a Trivy filesystem security scan.
 
 ## Pre-commit Hooks
 
-Husky runs automatically on `git commit`:
+Husky runs automatically on `git commit` (`.husky/pre-commit`):
 
-- **Frontend** — `lint-staged` runs ESLint on staged `*.ts/tsx/js/jsx` files inside `frontend/`
-- **Backend** — `ruff check` runs on any staged `*.py` files inside `backend/`
+- **Frontend:** `lint-staged` runs ESLint on staged JS/TS files inside `frontend/`.
+- **Backend:** `uv run --directory backend ruff check` runs on staged Python files inside `backend/`.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for branch naming, commit conventions, and pull request guidelines.
 
 ## Notes
 
-- `frontend/.env.local` is git-ignored.
-- `backend/.env` is git-ignored.
-- `frontend/public/sw.js` is a placeholder — `next-pwa` generates the service worker at build time.
+- `frontend/.env.local` and `backend/.env` are git-ignored — never commit secrets.
+- `frontend/public/sw.js` is replaced/generated by `next-pwa` at build time.
+- Legal and support contact domains remain on `definam.ng` (`support@definam.ng`, `privacy@definam.ng`).

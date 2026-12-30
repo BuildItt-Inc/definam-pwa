@@ -1,4 +1,4 @@
-name: DefinAm Frontend CI
+name: Recall Frontend CI
 
 on:
   push:

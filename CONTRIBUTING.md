@@ -1,10 +1,10 @@
-# Contributing to DefineAM
+# Contributing to Recall
 
-Thank you for considering contributing to DefineAM! We welcome all kinds of contributions, including bug reports, feature requests, code improvements, and tests.
+Thank you for considering contributing to Recall! We welcome all kinds of contributions, including bug reports, feature requests, code improvements, and tests.
 
 ## Table of Contents
 
-* [Contributing to DefineAM](#contributing-to-definam)
+* [Contributing to Recall](#contributing-to-recall)
 
   * [Table of Contents](#table-of-contents)
   * [How to Contribute](#how-to-contribute)
@@ -27,11 +27,11 @@ Thank you for considering contributing to DefineAM! We welcome all kinds of cont
 
 ### Reporting Bugs
 
-If you find a bug, please open an issue on [GitHub Issues](https://github.com/BuildiItt-Inc/definam-pwa/issues) and include as much detail as possible. Provide steps to reproduce, expected and actual behavior, and any relevant logs.
+If you find a bug, please open an issue on [GitHub Issues](https://github.com/BuildItt-Inc/recall/issues) and include as much detail as possible. Provide steps to reproduce, expected and actual behavior, and any relevant logs.
 
 ### Suggesting Features
 
-If you have an idea for a new feature, please open an issue on [GitHub Issues](https://github.com/BuildiItt-Inc/definam-pwa/issues) and describe your proposal. Explain why the feature would be useful and how it should work.
+If you have an idea for a new feature, please open an issue on [GitHub Issues](https://github.com/BuildItt-Inc/recall/issues) and describe your proposal. Explain why the feature would be useful and how it should work.
 
 ### Code Contributions
 
@@ -85,34 +85,10 @@ refactor: simplify formData handling
 
 #### Pre-Commit Hooks
 
-To maintain code quality and consistency, this project uses pre-commit hooks for linting and formatting. These hooks automatically run checks before each commit to catch errors early and ensure the codebase stays clean.
+This repository uses **Husky** (`.husky/pre-commit`) to check staged files automatically on `git commit`:
 
-**Setup Instructions:**
-
-1. Install the pre-commit package (if not already installed):
-
-   ```sh
-   pip install -r requirements.txt
-   ```
-   or
-
-   ```sh
-   uv add pre-commit
-   ```
-
-2. Install the hooks defined in the repository:
-
-   ```sh
-   pre-commit install
-   ```
-
-3. Optional: Run all hooks against all files manually to check your code before committing:
-
-   ```sh
-   pre-commit run --all-files
-   ```
-
- After this setup, pre-commit will automatically run linting and formatting checks before each commit.
+- **Frontend:** `lint-staged` runs ESLint on staged JS/TS files inside `frontend/`.
+- **Backend:** `uv run --directory backend ruff check` runs on staged Python files inside `backend/`.
 
 
 #### Submitting Pull Requests
@@ -126,10 +102,14 @@ To maintain code quality and consistency, this project uses pre-commit hooks for
    git rebase dev
    ```
 
-2. Run tests and ensure all pass:
+2. Run checks and tests before opening a PR:
 
    ```sh
-   poetry run pytest
+   # Backend
+   cd backend && uv run ruff check . && uv run pytest
+
+   # Frontend
+   cd frontend && npm run lint && npm run type-check && npm test
    ```
 
 3. Submit a pull request from your branch to the upstream repository.
