@@ -32,8 +32,9 @@ export function QualityRating({ onRate, submittingRating = null }: QualityRating
             type="button"
             disabled={isBusy}
             onClick={() => onRate(value)}
+            aria-label={`Rate ${value}, ${label}`}
             className={[
-              'flex min-h-[54px] flex-col items-center justify-center rounded-lg py-2.5 transition-all active:scale-95 disabled:cursor-not-allowed',
+              'flex min-h-[58px] flex-col items-center justify-center rounded-lg py-2.5 transition-all active:scale-95 disabled:cursor-not-allowed',
               isThisSubmitting ? 'opacity-90 ring-2 ring-brand-light' : isBusy ? 'opacity-40' : '',
               isPerfect
                 ? 'border border-white bg-white/15 text-white'
@@ -47,7 +48,7 @@ export function QualityRating({ onRate, submittingRating = null }: QualityRating
             ) : (
               <span className="text-[16px] font-black leading-tight">{value}</span>
             )}
-            <span className="mt-0.5 text-[8px] font-semibold leading-tight">
+            <span className="mt-0.5 text-[11px] font-semibold leading-tight">
               {label}
             </span>
           </button>

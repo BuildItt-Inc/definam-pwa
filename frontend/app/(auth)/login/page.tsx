@@ -36,7 +36,7 @@ function AuthNoticeBanner() {
       >
         <ShieldAlert size={16} strokeWidth={2} className="flex-shrink-0 mt-0.5" aria-hidden />
         <span>
-          <strong>New sign-in detected.</strong> Your account is currently active on another device. For security reasons, only one active session is permitted at a time. Please sign in again below to continue your learning on this device.
+          <strong>You were signed out.</strong> Your account was opened on another device, and only one device can be signed in at a time. Sign in again to keep learning on this one.
         </span>
       </div>
     );

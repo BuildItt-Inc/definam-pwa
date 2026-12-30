@@ -111,7 +111,7 @@ function CallbackContent() {
               reference,
               message:
                 data.message ||
-                'Payment confirmed, but your access code is still processing. Please check your email or contact support.',
+                'Payment confirmed, but your access code is still processing. Check your email, including your spam folder, or contact support.',
             });
           }
         }
@@ -183,7 +183,7 @@ function CallbackContent() {
             Payment confirmed
           </h1>
           <p className="text-[14px] text-muted leading-snug max-w-[300px] mx-auto">
-            Your access code is active and ready.
+            Your payment is confirmed and a receipt has been sent to:
           </p>
           <div className="mt-3.5 inline-flex items-center gap-2 rounded-full bg-bg-2 border border-border px-3.5 py-1.5 text-[12.5px] font-medium text-ink max-w-full">
             <Mail size={13} strokeWidth={2} className="text-muted flex-shrink-0" aria-hidden />
@@ -199,9 +199,9 @@ function CallbackContent() {
             </p>
             <ol className="space-y-2.5">
               {[
-                'Your subscription is active and linked to this session.',
+                'Your access is ready to activate.',
                 'Choose your username and password to finish setup.',
-                'Your account activates automatically. No code typing needed.',
+                'Your access code is filled in for you, so there is nothing to type.',
               ].map((step, i) => (
                 <li key={i} className="flex items-start gap-3 text-[13px] text-muted leading-snug">
                   <span className="w-4 text-[12.5px] font-semibold text-faint flex-shrink-0 tabular-nums">

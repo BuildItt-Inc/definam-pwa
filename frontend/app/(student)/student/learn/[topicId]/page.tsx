@@ -54,11 +54,14 @@ function StepCta({
 
 // ── Shared helpers ─────────────────────────────────────────────────────────
 
+/** Share of practice questions a student must get right for a topic to count as completed. */
+const PASS_MARK = 0.6;
+
 function MasteryBadge({ mastery }: { mastery: number | null }) {
   if (mastery === null || mastery === 0) {
     return (
-      <span className="flex-shrink-0 rounded-md border border-border bg-bg-0 px-2 py-0.5 text-[12px] font-semibold text-muted">
-        —
+      <span className="flex-shrink-0 text-[12px] font-semibold text-muted">
+        New
       </span>
     );
   }
@@ -138,11 +141,19 @@ function ChaptersView({ subjectName }: { subjectName: string }) {
       setChapters(null);
     }
     setFetchError(null);
-    getChaptersBySubjectName(subjectName)
-      .then(setChapters)
+    let active = true;
+    getChaptersBySubjectName(subjectName, (fresh) => {
+      if (active) setChapters(fresh);
+    })
+      .then((data) => {
+        if (active) setChapters(data);
+      })
       .catch((err: unknown) => {
-        setFetchError(err instanceof Error ? err.message : 'Failed to load');
+        if (active) setFetchError(err instanceof Error ? err.message : 'Failed to load');
       });
+    return () => {
+      active = false;
+    };
   }, [subjectName, retryTick]);
 
   const levels = useMemo(
@@ -299,7 +310,7 @@ function ChaptersView({ subjectName }: { subjectName: string }) {
           </div>
           {/* Mobile sticky bottom CTA */}
           {firstUnfinished && (
-            <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom,0px))] mt-6 pt-2 lg:hidden">
+            <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom,0px))] mt-6 pt-2 pr-[72px] lg:hidden">
               <Link
                 href={`/student/learn/${firstUnfinished.id}?view=topics&chapterId=${firstUnfinished.id}&name=${encodeURIComponent(
                   firstUnfinished.title,
@@ -380,11 +391,19 @@ function TopicsView({
       setTopics(null);
     }
     setFetchError(null);
-    getTopics(chapterId)
-      .then(setTopics)
+    let active = true;
+    getTopics(chapterId, (fresh) => {
+      if (active) setTopics(fresh);
+    })
+      .then((data) => {
+        if (active) setTopics(data);
+      })
       .catch((err: unknown) => {
-        setFetchError(err instanceof Error ? err.message : 'Failed to load topics');
+        if (active) setFetchError(err instanceof Error ? err.message : 'Failed to load topics');
       });
+    return () => {
+      active = false;
+    };
   }, [chapterId, retryTick]);
 
   if (fetchError && !topics) {
@@ -456,7 +475,7 @@ function TopicsView({
 
           {/* Sticky bottom primary CTA on mobile */}
           {nextTopic && (
-            <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom,0px))] mt-6 pt-2 lg:hidden">
+            <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom,0px))] mt-6 pt-2 pr-[72px] lg:hidden">
               <Link
                 href={`/student/learn/${nextTopic.id}?title=${encodeURIComponent(nextTopic.title)}&subject=${encodeURIComponent(subjectName)}`}
                 prefetch
@@ -704,7 +723,7 @@ function ScoreSummary({
   onRetry: () => void;
 }) {
   const percent = total > 0 ? Math.round((score / total) * 100) : 0;
-  const isGood = percent >= 60;
+  const isGood = percent >= PASS_MARK * 100;
 
   return (
     <div className="space-y-4">
@@ -725,11 +744,13 @@ function ScoreSummary({
           </p>
         </div>
 
+        {/* Low score: retrying is the main action and Zikora is the second.
+            Good score: moving on is the main action. */}
         <div className="flex flex-col sm:flex-row gap-2.5 p-4">
           <button
             type="button"
             onClick={onRetry}
-            className="btn-secondary flex-1"
+            className={`${isGood ? 'btn-secondary' : 'btn-primary'} flex-1`}
           >
             <RotateCcw size={16} strokeWidth={2} />
             <span>Retry practice</span>
@@ -737,9 +758,9 @@ function ScoreSummary({
           <button
             type="button"
             onClick={onContinue}
-            className="btn-primary flex-1"
+            className={`${isGood ? 'btn-primary' : 'btn-secondary'} flex-1`}
           >
-            <span>Continue to Zikora</span>
+            <span>{isGood ? 'Continue to Zikora' : 'Get help from Zikora'}</span>
             <ChevronRight size={18} strokeWidth={2.5} />
           </button>
         </div>
@@ -1228,9 +1249,13 @@ function LearningFlow({
       // Finished practice — this is what makes the topic eligible for the
       // recall queue (creates its first TopicReview row server-side).
       AnalyticsEvents.practiceFinished({ topic_id: topicId, score: nextScore, total, passed: total > 0 && nextScore / total >= 0.5 });
+      const passedPractice = total > 0 && nextScore / total >= PASS_MARK;
       submitTopicCompletion(topicId, Math.round((nextScore / total) * 100)).then((ok) => {
-        if (ok) {
+        if (!ok) return;
+        if (passedPractice) {
           toast.success('Topic completed', `${nextScore}/${total} correct`);
+        } else {
+          toast.info('Practice finished', `${nextScore}/${total} correct. Retry when you're ready.`);
         }
       });
       setShowScoreSummary(true);
@@ -1341,8 +1366,14 @@ function LearningFlow({
                     topicId={topicId}
                   />
                 ) : (
-                  <div className="rounded-xl border border-border bg-card py-10 text-center text-sm text-muted">
-                    No practice questions available for this topic.
+                  <div className="rounded-xl border border-border bg-card px-5 py-8 text-center">
+                    <p className="text-sm text-muted">No practice questions for this topic yet.</p>
+                    <div className="mt-4">
+                      <StepCta onClick={() => advanceStep(4)}>
+                        Ask Zikora about this topic
+                        <ArrowRight size={17} strokeWidth={2.2} />
+                      </StepCta>
+                    </div>
                   </div>
                 )
               )}
@@ -1385,7 +1416,7 @@ function LearningFlow({
               Leave this lesson?
             </h2>
             <p className="mt-1.5 text-[13.5px] text-muted leading-relaxed">
-              Your place is saved. You can pick up where you stopped.
+              Your answers in this practice won&apos;t be saved. Next time you open the topic, it starts from the beginning.
             </p>
             <div className="mt-5 space-y-2.5">
               <button
@@ -1419,6 +1450,13 @@ function BrowseDetailInner({ topicId }: { topicId: string }) {
   const searchParams = useSearchParams();
   const router = useRouter();
 
+  // Deep links and refreshes have no history entry to go back to; fall back to the home screen
+  // instead of leaving the student on a dead back button.
+  const goBackOrHome = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) router.back();
+    else router.push('/student');
+  };
+
   const view = searchParams.get('view');           // 'chapters' | 'topics' | null
   const chapterId = searchParams.get('chapterId'); // present when view=topics
   const name = searchParams.get('name') ?? '';     // display name injected by caller
@@ -1436,7 +1474,7 @@ function BrowseDetailInner({ topicId }: { topicId: string }) {
         topicId={topicId}
         topicTitle={topicTitle || 'Topic'}
         subjectName={subjectName !== name ? subjectName : searchParams.get('subject') ?? undefined}
-        onExit={() => router.back()}
+        onExit={goBackOrHome}
       />
     );
   }
@@ -1449,7 +1487,7 @@ function BrowseDetailInner({ topicId }: { topicId: string }) {
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={() => router.back()}
+              onClick={goBackOrHome}
               aria-label="Go back"
               className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-border bg-card text-ink hover:bg-bg-2 active:scale-95 transition-all"
             >

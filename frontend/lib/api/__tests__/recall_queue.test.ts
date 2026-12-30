@@ -56,6 +56,7 @@ describe('getRecallQueue', () => {
         subject: 'Technical Drawing',
         question: 'What is technical drawing?',
         model_answer: 'A precise visual language for communicating designs.',
+        next_review_at: '2026-12-01T00:00:00Z',
       },
     ]);
   });

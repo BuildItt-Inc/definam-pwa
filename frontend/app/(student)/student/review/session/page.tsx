@@ -142,14 +142,16 @@ export default function RecallSessionPage() {
   // ── SCR-07b/c · Active question ─────────────────────────────────────────
   return (
     <div className="flex min-h-screen flex-col bg-[#14201B] dark:bg-[#0D110F]">
-      <div className="px-4 pb-6 pt-4">
+      <div className="mx-auto w-full max-w-xl px-4 pb-6 pt-4 md:pt-10">
 
         {/* Top bar */}
         <div className="mb-5 flex items-center gap-2">
           {!answerRevealed && (
             <button
+              type="button"
               onClick={() => router.push('/student/review')}
-              className="text-[15px] font-semibold text-white/40 active:opacity-70"
+              aria-label="Back to Daily Review"
+              className="-ml-2 flex h-11 w-11 items-center justify-center text-[15px] font-semibold text-white/60 hover:text-white active:opacity-70"
             >
               <ArrowLeft size={18} strokeWidth={1.5} />
             </button>
@@ -167,14 +169,14 @@ export default function RecallSessionPage() {
           /* ── SCR-07b · Question hidden ── */
           <>
             <div className="mb-3 rounded-2xl border border-white/10 bg-white/5 px-5 py-5 text-center">
-              <p className="mb-3 text-[12px] font-bold uppercase tracking-wider text-white/40">
+              <p className="mb-3 text-[12px] font-bold uppercase tracking-wider text-white/60">
                 {currentItem.subject} · {currentItem.topic_title}
               </p>
-              <p className="font-bold text-[15px] leading-snug text-white">
+              <p className="font-bold text-[15px] md:text-[17px] leading-snug text-white">
                 {currentItem.question}
               </p>
-              <p className="mt-4 text-[13px] text-white/30">
-                Tap to reveal answer ↓
+              <p className="mt-4 text-[13px] text-white/60">
+                Answer in your head first, then tap Show Answer.
               </p>
             </div>
 
@@ -197,16 +199,16 @@ export default function RecallSessionPage() {
 
             {/* Model answer card */}
             <div className="mb-4 rounded-xl bg-card px-4 py-4">
-              <p className="mb-2 text-[9px] font-bold uppercase tracking-wider text-muted">
+              <p className="mb-2 text-[12px] font-bold uppercase tracking-wider text-muted">
                 Model Answer
               </p>
-              <p className="text-[15px] leading-relaxed text-ink">
+              <p className="text-[15px] md:text-[16px] leading-relaxed text-ink">
                 {currentItem.model_answer}
               </p>
             </div>
 
             {/* Rating prompt */}
-            <p className="mb-3 text-center text-[13px] font-semibold text-white/50">
+            <p className="mb-3 text-center text-[13px] font-semibold text-white/70">
               How well did you remember this?
             </p>
 

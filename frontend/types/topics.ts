@@ -85,6 +85,8 @@ export interface RecallItem {
   subject: string;
   question: string;
   model_answer: string;
+  /** ISO timestamp the API says this review is due. Missing on mocks. */
+  next_review_at?: string | null;
 }
 
 export interface SubjectMastery {

@@ -63,7 +63,8 @@ export default function LandingSchools() {
             Get school access
           </Link>
         </motion.div>
-        <p className="font-body mt-4 text-white/85">Already a school administrator? <Link href="/admin/login" className="font-semibold text-white underline underline-offset-4">Log in</Link></p>
+        <p className="font-body mt-4 text-white/85">Need a custom plan for your school or business? <a href="mailto:support@definam.ng?subject=Recall%20custom%20plan%20enquiry" className="font-semibold text-white underline underline-offset-4">Email us</a></p>
+        <p className="font-body mt-2 text-white/85">Already a school administrator? <Link href="/admin/login" className="font-semibold text-white underline underline-offset-4">Log in</Link></p>
       </div>
       <figure className="min-w-0 rounded-3xl border border-white/15 bg-white/5 p-5">
         <Image src="/hero-mockup-cropped.png" alt="Recall school analytics dashboard and student interface" width={1000} height={954} className="h-auto w-full" sizes="(min-width: 1024px) 440px, 90vw" />

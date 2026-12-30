@@ -246,7 +246,8 @@
 
   /* Bottom-nav clearance — every student page uses pb-nav on <main> */
   .pb-nav {
-    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    /* 56px nav + 88px so the floating chat bubble (80-136px above the bottom) never sits on the last row */
+    padding-bottom: calc(144px + env(safe-area-inset-bottom, 0px));
   }
   @media (min-width: 768px) {
     .pb-nav { padding-bottom: 2rem; }

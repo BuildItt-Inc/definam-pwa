@@ -910,10 +910,11 @@ export default function SettingsPage() {
 
             <form onSubmit={handleChangePassword}>
               <div className="mb-3">
-                <label className="mb-1 block text-[13px] font-semibold text-muted">
+                <label htmlFor="pw-new" className="mb-1 block text-[13px] font-semibold text-muted">
                   New password
                 </label>
                 <input
+                  id="pw-new"
                   type="password"
                   className="input-field"
                   value={pwForm.new_password}
@@ -923,10 +924,11 @@ export default function SettingsPage() {
                 />
               </div>
               <div className="mb-4">
-                <label className="mb-1 block text-[13px] font-semibold text-muted">
+                <label htmlFor="pw-confirm" className="mb-1 block text-[13px] font-semibold text-muted">
                   Confirm password
                 </label>
                 <input
+                  id="pw-confirm"
                   type="password"
                   className="input-field"
                   value={pwForm.confirm_password}

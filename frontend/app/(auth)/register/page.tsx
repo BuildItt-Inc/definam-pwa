@@ -186,7 +186,7 @@ function RegisterForm() {
         Create your account
       </h1>
       <p className="text-[14.5px] text-muted mb-6 leading-relaxed">
-        Use the access code from your email, receipt or school.
+        Use the access code from your email, receipt or school. Can&apos;t find it? Check your spam folder.
       </p>
 
       {/* Server error banner */}

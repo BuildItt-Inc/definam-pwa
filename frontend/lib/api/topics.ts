@@ -71,6 +71,19 @@ function removeCache(key: string): void {
   } catch {}
 }
 
+/** Remove every persisted cache entry whose key starts with `prefix` (keys are stored as `recall:<prefix>...`). */
+function removeCachePrefix(prefix: string): void {
+  if (typeof window === 'undefined') return;
+  const full = `recall:${prefix}`;
+  for (const store of [localStorage, sessionStorage]) {
+    try {
+      Object.keys(store).forEach((k) => {
+        if (k.startsWith(full)) store.removeItem(k);
+      });
+    } catch {}
+  }
+}
+
 // ── In-memory curriculum cache (persists within session for instant transitions) ──
 const curriculumCache = {
   subjects: null as Subject[] | null,
@@ -191,7 +204,10 @@ export function getCachedTopicPool(): CachedTopicMatch[] {
 // ── getSubjects ────────────────────────────────────────────────────────────
 // Real: GET /api/v1/subjects
 
-export async function getSubjects(): Promise<Subject[]> {
+export async function getSubjects(
+  /** Called with fresh data when a cached copy was returned first. */
+  onFresh?: (fresh: Subject[]) => void,
+): Promise<Subject[]> {
   const cached = getCachedSubjects();
   if (cached && cached.length > 0) {
     curriculumCache.subjects = cached;
@@ -202,6 +218,7 @@ export async function getSubjects(): Promise<Subject[]> {
       .then((data) => {
         curriculumCache.subjects = data;
         writeCache('subjects', data);
+        onFresh?.(data);
       })
       .catch(() => {});
     return cached;
@@ -238,7 +255,11 @@ export async function getSubjects(): Promise<Subject[]> {
 // Returns chapters across every SS1/SS2/SS3 row sharing that subject name,
 // each annotated with class_level so the caller can group them.
 
-export async function getChaptersBySubjectName(subjectName: string): Promise<Chapter[]> {
+export async function getChaptersBySubjectName(
+  subjectName: string,
+  /** Called with fresh data when a cached copy was returned first, so the screen can update itself. */
+  onFresh?: (fresh: Chapter[]) => void,
+): Promise<Chapter[]> {
   const cached = getCachedChaptersBySubjectName(subjectName);
   const fetchFresh = async () => {
     if (USE_MOCK) {
@@ -261,7 +282,7 @@ export async function getChaptersBySubjectName(subjectName: string): Promise<Cha
   if (cached && cached.length > 0) {
     curriculumCache.chaptersByName.set(subjectName, cached);
     // Silent SWR revalidation in background so chapter mastery stays fresh
-    void fetchFresh().catch(() => {});
+    void fetchFresh().then((fresh) => onFresh?.(fresh)).catch(() => {});
     return cached;
   }
 
@@ -271,7 +292,11 @@ export async function getChaptersBySubjectName(subjectName: string): Promise<Cha
 // ── getTopics ──────────────────────────────────────────────────────────────
 // Real: GET /api/v1/chapters/:id/topics
 
-export async function getTopics(chapterId: string): Promise<Topic[]> {
+export async function getTopics(
+  chapterId: string,
+  /** Called with fresh data when a cached copy was returned first, so the screen can update itself. */
+  onFresh?: (fresh: Topic[]) => void,
+): Promise<Topic[]> {
   const cached = getCachedTopics(chapterId);
   const fetchFresh = async () => {
     if (USE_MOCK) {
@@ -294,7 +319,7 @@ export async function getTopics(chapterId: string): Promise<Topic[]> {
   if (cached && cached.length > 0) {
     curriculumCache.topicsByChapter.set(chapterId, cached);
     // Silent SWR revalidation so topic mastery badges update
-    void fetchFresh().catch(() => {});
+    void fetchFresh().then((fresh) => onFresh?.(fresh)).catch(() => {});
     return cached;
   }
 
@@ -410,6 +435,7 @@ export async function getRecallQueue(): Promise<RecallItem[]> {
           subject: item.subject ?? '',
           question: item.question!,
           model_answer: item.model_answer!,
+          next_review_at: item.next_review_at,
         }));
       writeCache('recallQueue', result);
       await broadcastRecallQueueCount(result);
@@ -535,6 +561,11 @@ export async function submitTopicCompletion(
     if (res.ok) {
       curriculumCache.topicDetails.delete(topicId);
       curriculumCache.topicsByChapter.clear();
+      curriculumCache.chaptersByName.clear();
+      curriculumCache.subjects = null;
+      removeCachePrefix('topics:');
+      removeCachePrefix('chapters:');
+      removeCache('subjects');
       removeCache(`topicDetail:${topicId}`);
       removeCache('recallQueue');
       void getRecallQueue().catch(() => {});

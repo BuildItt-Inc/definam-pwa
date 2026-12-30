@@ -15,6 +15,14 @@ const BUNDLE_FULL_PRICE = TERM_PRICE * BUNDLE_TERMS;
 const BUNDLE_TOTAL = Math.round(BUNDLE_FULL_PRICE * (1 - BUNDLE_DISCOUNT));
 const BUNDLE_SAVINGS_PCT = BUNDLE_DISCOUNT * 100;
 
+// Custom plans are handled by email. Same official address used by the footer, terms and support links.
+const CUSTOM_PLAN_EMAIL = 'support@definam.ng';
+const CUSTOM_PLAN_MAILTO = `mailto:${CUSTOM_PLAN_EMAIL}?subject=${encodeURIComponent(
+  'Recall custom plan enquiry',
+)}&body=${encodeURIComponent(
+  'Hello Recall team,\n\nOrganisation name:\nType (school or business):\nNumber of learners:\nSubjects or classes needed:\nPreferred start date:\n\nContact name and phone number:\n',
+)}`;
+
 function formatNaira(amount: number): string {
   return `₦${amount.toLocaleString('en-NG')}`;
 }
@@ -178,7 +186,21 @@ export default function LandingPricing() {
           </Link>
         </motion.div>
       </div>
-      <div className="mx-auto mt-8 max-w-[900px] rounded-2xl border border-border bg-white p-6">
+      <div className="mx-auto mt-8 flex max-w-[900px] flex-col gap-4 rounded-3xl border border-border bg-white p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <div className="min-w-0">
+          <h3 className="font-heading mb-1 text-lg font-bold text-ink">Schools and businesses</h3>
+          <p className="font-body text-[0.9rem] text-muted">
+            Need Recall for a class, a whole school or a team? Tell us how many learners and we will send you a custom plan.
+          </p>
+        </div>
+        <a
+          href={CUSTOM_PLAN_MAILTO}
+          className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-md border-2 border-brand-dark px-6 py-3 text-[0.9375rem] font-bold text-brand-dark transition-colors hover:bg-bg-2 active:scale-[0.97]"
+        >
+          Request a custom plan
+        </a>
+      </div>
+      <div className="mx-auto mt-6 max-w-[900px] rounded-2xl border border-border bg-white p-6">
         <h3 className="mb-3 font-semibold text-ink">How your access works</h3>
         <p className="font-body mb-3 font-medium text-ink">Individual access is for one student on one device.</p>
         <p className="font-body text-muted">Pay once for your chosen period. After payment is confirmed, your personal access code is emailed to you. Use it to register your account and activate access.</p>

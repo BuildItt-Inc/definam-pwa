@@ -129,7 +129,7 @@ export function buildHtml(
           const renderedTitle = renderInline(stepTitle, katex, allowBlock);
 
           return `<div class="mt-4 mb-2">
-            <h4 class="text-[14px] font-bold text-brand uppercase tracking-wider mb-1">${stepNum} ${renderedTitle}</h4>
+            <h4 class="text-[15px] font-bold text-ink mb-1">${stepNum} ${renderedTitle}</h4>
           </div>`;
         }
 

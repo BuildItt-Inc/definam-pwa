@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { MouseEvent } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, RotateCcw } from 'lucide-react';
 import HeroBackground from './HeroBackground';
 
 function revealQuestion(event: MouseEvent<HTMLAnchorElement>) {
@@ -32,19 +32,22 @@ export default function LandingHero() {
           <a href="#sample-question" onClick={revealQuestion} className="inline-flex min-h-11 items-center gap-2 font-semibold text-jade-light underline underline-offset-4">Try a free question <ArrowRight size={17} aria-hidden /></a>
         </div>
         <div className="min-w-0 rounded-3xl border border-white/15 bg-white p-6 text-ink shadow-xl sm:p-7">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
-            <span className="flex items-center gap-2 text-sm font-semibold text-brand-dark"><BookOpen size={18} aria-hidden /> Sample lesson</span>
-            <span className="rounded-full bg-bg-2 px-3 py-1 text-xs font-medium">Mathematics</span>
-          </div>
-          <h2 className="font-heading mb-3 font-bold">Make equations click.</h2>
-          <p className="font-body text-muted">An equation is a balance. Whatever you do to one side, do to the other.</p>
-          <div className="my-5 rounded-2xl bg-bg-0 px-5 py-4">
-            <p className="mb-2 text-sm font-medium text-muted">Solve for x</p>
-            <p className="text-[1.75rem] font-bold tracking-tight">2x + 3 = 11</p>
-            <p className="mt-2 text-base text-ink-2">Subtract 3, then divide by 2. <strong>x = 4.</strong></p>
-          </div>
-          <p className="mb-5 flex items-start gap-2 text-sm text-ink-2"><CheckCircle2 size={18} className="mt-0.5 shrink-0 text-brand-dark" aria-hidden /> Learn the idea. Check your understanding. Review it again.</p>
-          <a href="#sample-question" onClick={revealQuestion} className="inline-flex min-h-11 items-center gap-2 font-semibold text-brand-dark underline underline-offset-4">Try a free practice question <ArrowRight size={17} aria-hidden /></a>
+          <h2 className="font-heading mb-1 text-xl font-bold">What you get with Recall</h2>
+          <p className="font-body mb-5 text-muted">One place to learn, practise and keep it in your head.</p>
+          <ul className="space-y-4">
+            <li className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-bg-2 text-brand-dark"><BookOpen size={18} aria-hidden /></span>
+              <span><strong className="block text-ink">Clear lessons</strong><span className="text-sm text-muted">Plain explanations with real-world examples for every topic.</span></span>
+            </li>
+            <li className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-bg-2 text-brand-dark"><CheckCircle2 size={18} aria-hidden /></span>
+              <span><strong className="block text-ink">Practice with explanations</strong><span className="text-sm text-muted">Check what you understood and see why each answer is right.</span></span>
+            </li>
+            <li className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-bg-2 text-brand-dark"><RotateCcw size={18} aria-hidden /></span>
+              <span><strong className="block text-ink">Review that finds you</strong><span className="text-sm text-muted">Topics come back on Day 1, 3 and 7, so you remember them longer.</span></span>
+            </li>
+          </ul>
         </div>
       </div>
     </section>

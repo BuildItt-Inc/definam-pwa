@@ -34,6 +34,19 @@ function todayLabel(): string {
   });
 }
 
+// ── Due label ──────────────────────────────────────────────────────────────
+
+/** Truthful due label from the API's next_review_at; falls back to "Due today" when it is missing. */
+function dueLabel(nextReviewAt?: string | null): string {
+  if (!nextReviewAt) return 'Due today';
+  const due = new Date(nextReviewAt);
+  if (Number.isNaN(due.getTime())) return 'Due today';
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOfDay(new Date()) - startOfDay(due)) / 86_400_000);
+  if (days <= 0) return 'Due today';
+  return days === 1 ? 'Overdue by 1 day' : `Overdue by ${days} days`;
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────
 
 export default function RecallPage() {
@@ -208,7 +221,7 @@ export default function RecallPage() {
                     {item.topic_title}
                   </p>
                   <p className="text-[12.5px] text-muted">
-                    {item.subject} · Due today
+                    {item.subject ? `${item.subject} · ` : ''}{dueLabel(item.next_review_at)}
                   </p>
                 </div>
               </div>
@@ -223,18 +236,12 @@ export default function RecallPage() {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-bold text-ink">
-                  {effectiveQueue.length} {effectiveQueue.length === 1 ? 'topic' : 'topics'} due today
+                  {effectiveQueue.length} {effectiveQueue.length === 1 ? 'topic' : 'topics'} ready to review
                 </p>
                 <p className="mt-0.5 flex items-center gap-1 text-[12.5px] text-muted">
                   <Clock size={12} strokeWidth={2} />
                   <span>About {minuteEstimate} minutes</span>
                 </p>
-              </div>
-              <div className="flex-shrink-0 text-right">
-                <p className="text-[15px] font-bold text-ink tabular-nums">
-                  0/{effectiveQueue.length}
-                </p>
-                <p className="text-[11px] text-muted">done</p>
               </div>
             </div>
 

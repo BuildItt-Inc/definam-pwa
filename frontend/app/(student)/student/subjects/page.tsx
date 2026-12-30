@@ -296,7 +296,7 @@ export default function ManageSubjectsPage() {
       </div>
 
       {/* Mobile Sticky Pill Done Bar */}
-      <div className="md:hidden fixed bottom-[calc(58px+env(safe-area-inset-bottom,0px))] inset-x-0 z-30 bg-bg-0/95 backdrop-blur-sm border-t border-border/60 px-4 py-3">
+      <div className="md:hidden fixed bottom-[calc(58px+env(safe-area-inset-bottom,0px))] inset-x-0 z-30 bg-bg-0/95 backdrop-blur-sm border-t border-border/60 pl-4 pr-[84px] py-3">
         <button
           type="button"
           onClick={handleDone}

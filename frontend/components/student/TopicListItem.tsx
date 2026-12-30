@@ -35,13 +35,18 @@ export function TopicListItem({
   const mastery = topic.mastery_percent ?? 0;
   const needsWork = studied && mastery < 60;
 
+  // Mastery 0 but a last-studied date means the student tried it and scored zero: not "Not started".
+  const triedButZero = !studied && !!topic.last_studied_at;
+
   const subtitle = studied
     ? `${needsWork ? 'Needs another look' : 'Completed'} · ${mastery}%${
         topic.last_studied_at ? ` · ${formatLastStudied(topic.last_studied_at)}` : ''
       }`
     : isNext
       ? 'Start here'
-      : 'Not started';
+      : triedButZero
+        ? `Tried, needs another look · ${formatLastStudied(topic.last_studied_at as string)}`
+        : 'Not started';
 
   const inner = (
     <div
@@ -72,14 +77,14 @@ export function TopicListItem({
 
       {/* Title + subtitle */}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-bold text-ink">
+        <span className="line-clamp-2 text-[15px] font-bold leading-snug text-ink">
           {topic.title}
         </span>
         <span
           className={`mt-0.5 block text-[12.5px] font-medium ${
             isNext
               ? 'text-brand font-semibold'
-              : needsWork
+              : needsWork || triedButZero
                 ? 'text-warn'
                 : studied
                   ? 'text-brand'

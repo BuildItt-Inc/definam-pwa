@@ -202,7 +202,7 @@ function HeatmapSection({ data }: { data: number[] }) {
                 key={cell.key}
                 type="button"
                 aria-label={`${cell.dateLabel}: ${cell.count} activities`}
-                className="aspect-square w-full rounded-[3px] transition-transform hover:scale-110 focus:outline-none"
+                className="aspect-square w-full rounded-[3px] transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1"
                 style={{ backgroundColor: heatmapColor(cell.count) }}
                 onMouseEnter={() => setTooltip({ date: cell.dateLabel, count: cell.count })}
                 onMouseLeave={() => setTooltip(null)}
@@ -222,7 +222,7 @@ function HeatmapSection({ data }: { data: number[] }) {
       <div className="mt-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <span className="text-[11px] text-muted">Less</span>
-          {HEATMAP_COLORS.slice(0, 4).map((color) => (
+          {HEATMAP_COLORS.map((color) => (
             <span
               key={color}
               className="inline-block h-2.5 w-2.5 rounded-[3px]"

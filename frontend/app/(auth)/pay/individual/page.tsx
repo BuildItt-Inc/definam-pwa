@@ -217,7 +217,7 @@ function IndividualPayContent() {
                 </li>
                 <li className="flex items-start gap-2.5 text-[13.5px] text-ink font-medium leading-snug">
                   <Check size={15} strokeWidth={2.5} className="text-brand flex-shrink-0 mt-0.5" />
-                  <span>One device per access code</span>
+                  <span>One access code works on one device</span>
                 </li>
               </ul>
             </div>
@@ -303,7 +303,7 @@ function IndividualPayContent() {
             </button>
 
             <p className="text-center text-[11.5px] text-muted leading-relaxed mb-4 max-w-xs mx-auto">
-              Card · Bank transfer · USSD. Access starts when you activate your code, not when you pay.
+              Card · Bank transfer · USSD. Your access period starts when you activate your code, not when you pay.
             </p>
 
             <div className="text-center text-[13px] text-muted pt-1 lg:pt-0">
